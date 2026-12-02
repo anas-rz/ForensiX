@@ -18,6 +18,8 @@ DEFAULT_MODELS = {
 @dataclass
 class ServerConfig:
     device: str = "cpu"
+    # inference precision for image/audio detectors: "fp32" (default), "bf16" or "fp16"
+    precision: str = "fp32"
     # loaded (and warmed up) at startup, so the first request doesn't pay for loading
     preload: list[str] = field(default_factory=list)
     warmup: bool = True
@@ -65,6 +67,16 @@ class ServerConfig:
     api_key: str | None = None
     # model loading, unloading and gallery changes need this key when set (else api_key)
     admin_key: str | None = None
+    # scoped multi-key RBAC map: {"secret-key": {"id": "svc-kyc", "scopes": ["detect", "read"], "tenant": "acme"}}
+    api_keys: dict[str, dict] = field(default_factory=dict)
+    # structured JSONL audit log path (None logs to forensix.audit logger only)
+    audit_log_path: str | None = None
+    # default HMAC-SHA256 signing secret for async detection webhooks (overridable per request)
+    webhook_secret: str | None = None
+    # allow fetching/delivering to private/loopback IPs (keep False in production to prevent SSRF)
+    allow_private_urls: bool = False
+    url_fetch_timeout_s: float = 60.0
+    max_async_detect_workers: int = 4
     # allowed CORS origins (empty disables CORS headers); e.g. ["https://app.example.com"]
     cors_origins: list[str] = field(default_factory=list)
     tmp_dir: str | None = None

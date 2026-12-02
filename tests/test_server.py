@@ -860,3 +860,203 @@ def test_atomic_saves_leave_no_part_files(tmp_path):
     loaded = Gallery.load(gal_path, model="id-face")
     assert loaded.names() == ["alice"]
     assert not list(tmp_path.glob("*.part"))
+
+
+# -- Phase 2 enterprise serving tests ----------------------------------------------------
+
+def test_media_context_decodes_once_across_models_and_precision(tmp_path):
+    from forensix.server.manager import ModelManager
+    from forensix.server.media import MediaContext, MediaInfo
+
+    t = transforms.Compose([transforms.CenterCrop(8), transforms.ToTensor()])
+    extra = [
+        ModelSpec("toy-image-2", "image", lambda w, device="cpu": Brightness("toy-image-2", nn.Identity(), t, device),
+                  None, "MIT", "", "", "toy2"),
+        ModelSpec("toy-audio-2", "audio", lambda w, device="cpu": Loudness("toy-audio-2", nn.Identity(), 16000, device),
+                  None, "MIT", "", "", "toy2"),
+    ]
+    for s in extra:
+        register(s)
+    try:
+        cfg = ServerConfig(precision="bf16", warmup=False)
+        mgr = ModelManager(cfg)
+
+        img_path = tmp_path / "p.png"
+        img_path.write_bytes(png(180))
+        img_ctx = MediaContext(img_path, img_path, "sha-img", MediaInfo("image", image_format="PNG"))
+        p1, _, _ = mgr.predict("toy-image", img_path, "sha-img", media_ctx=img_ctx)
+        p2, _, _ = mgr.predict("toy-image-2", img_path, "sha-img", media_ctx=img_ctx)
+        assert img_ctx.decode_counts["image"] == 1
+        assert p1.fake_prob == pytest.approx(180 / 255, abs=1e-2)
+        assert p2.fake_prob == pytest.approx(180 / 255, abs=1e-2)
+        assert mgr.get("toy-image").detector.precision == "bf16"
+
+        aud_path = tmp_path / "a.wav"
+        aud_path.write_bytes(wav(0.3))
+        aud_ctx = MediaContext(aud_path, aud_path, "sha-aud", MediaInfo("audio"))
+        a1, _, _ = mgr.predict("toy-audio", aud_path, "sha-aud", media_ctx=aud_ctx)
+        a2, _, _ = mgr.predict("toy-audio-2", aud_path, "sha-aud", media_ctx=aud_ctx)
+        assert aud_ctx.decode_counts["audio"] == 1
+        assert a1.fake_prob == pytest.approx(0.3, abs=1e-2)
+        assert a2.fake_prob == pytest.approx(0.3, abs=1e-2)
+        assert mgr.get("toy-audio").detector.precision == "bf16"
+    finally:
+        for s in extra:
+            _REGISTRY.pop(s.name, None)
+
+
+def test_ssrf_blocks_private_and_metadata_urls():
+    with client(allow_private_urls=False) as c:
+        for bad in (
+            "http://127.0.0.1/secret.png",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://10.0.0.1/internal.png",
+            "file:///etc/passwd",
+        ):
+            r = c.post("/v1/detect/url", json={"url": bad, "models": ["toy-image"]})
+            assert r.status_code in (400, 422), (bad, r.status_code, r.text)
+        # Webhook URLs are also SSRF-checked
+        r = c.post("/v1/detect/async", json={
+            "url": "http://127.0.0.1/x.png",
+            "webhook_url": "http://169.254.169.254/hook",
+            "models": ["toy-image"],
+        })
+        assert r.status_code == 400
+
+
+def test_url_detect_async_jobs_and_signed_webhooks():
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from forensix.server.ingest import verify_webhook_signature
+
+    img_bytes = png(200)
+    received: list[dict] = []
+    webhook_event = threading.Event()
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            if self.path == "/sample.png":
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(img_bytes)))
+                self.end_headers()
+                self.wfile.write(img_bytes)
+            else:
+                self.send_response(404)
+                self.end_headers()
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            body = self.rfile.read(length)
+            received.append({
+                "body": body,
+                "json": json.loads(body.decode("utf-8")),
+                "signature": self.headers.get("X-ForensiX-Signature"),
+                "timestamp": int(self.headers.get("X-ForensiX-Timestamp", "0")),
+                "delivery": self.headers.get("X-ForensiX-Delivery"),
+            })
+            self.send_response(200)
+            self.end_headers()
+            webhook_event.set()
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    port = srv.server_address[1]
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base = f"http://127.0.0.1:{port}"
+        with client(allow_private_urls=True, webhook_secret="top-secret") as c:
+            # 1. Synchronous URL detection
+            r = c.post("/v1/detect/url", json={"url": f"{base}/sample.png", "models": ["toy-image"]})
+            assert r.status_code == 200, r.text
+            assert r.json()["results"]["toy-image"]["score"] == pytest.approx(200 / 255)
+
+            # 2. Asynchronous URL detection + signed HMAC webhook
+            sub = c.post("/v1/detect/async", json={
+                "url": f"{base}/sample.png",
+                "models": ["toy-image"],
+                "webhook_url": f"{base}/hook",
+            })
+            assert sub.status_code == 202, sub.text
+            job_id = sub.json()["id"]
+            assert webhook_event.wait(timeout=10.0), "webhook was not delivered"
+            assert len(received) == 1
+            hook = received[0]
+            assert hook["delivery"] == job_id
+            assert verify_webhook_signature("top-secret", hook["timestamp"], hook["body"], hook["signature"])
+            assert not verify_webhook_signature("wrong-secret", hook["timestamp"], hook["body"], hook["signature"])
+            assert hook["json"]["event"] == "detection.completed"
+            assert hook["json"]["result"]["results"]["toy-image"]["score"] == pytest.approx(200 / 255)
+
+            # Poll endpoint reflects done status + webhook delivery
+            deadline = time.time() + 5.0
+            polled = {}
+            while time.time() < deadline:
+                polled = c.get(f"/v1/detect/jobs/{job_id}").json()
+                if polled.get("webhook", {}).get("delivered"):
+                    break
+                time.sleep(0.05)
+            assert polled["status"] == "done" and polled["webhook"]["delivered"] is True
+
+            # 3. Async file upload endpoint
+            up = c.post("/v1/detect/async/upload", files={"file": ("u.png", png(50))}, data={"models": "toy-image"})
+            assert up.status_code == 202
+            up_id = up.json()["id"]
+            deadline = time.time() + 5.0
+            while time.time() < deadline:
+                j = c.get(f"/v1/detect/jobs/{up_id}").json()
+                if j["status"] == "done":
+                    break
+                time.sleep(0.05)
+            assert j["status"] == "done" and j["result"]["results"]["toy-image"]["score"] == pytest.approx(50 / 255)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_rbac_scopes_tenant_isolation_audit_log_and_prometheus_histograms(tmp_path):
+    audit_file = tmp_path / "audit.jsonl"
+    keys = {
+        "secret-kyc-acme": {"id": "svc-kyc", "scopes": ["detect"], "tenant": "acme"},
+        "secret-kyc-beta": {"id": "svc-beta", "scopes": ["detect"], "tenant": "beta"},
+        "secret-ops-admin": {"id": "ops-admin", "scopes": ["admin"]},
+    }
+    with client(api_keys=keys, audit_log_path=str(audit_file), allow_private_urls=True) as c:
+        h_acme = {"X-API-Key": "secret-kyc-acme", "X-Request-ID": "req-trace-123"}
+        h_beta = {"X-API-Key": "secret-kyc-beta"}
+        h_admin = {"X-API-Key": "secret-ops-admin"}
+
+        # Detect-only key succeeds on /v1/detect and echoes X-Request-ID
+        r = detect(c, png(220), headers=h_acme)
+        assert r.status_code == 200
+        assert r.headers.get("x-request-id") == "req-trace-123"
+
+        # Detect-only key gets 403 on admin and read endpoints
+        assert c.post("/v1/models/toy-image/load", headers=h_acme).status_code == 403
+        assert c.get("/v1/stats", headers=h_acme).status_code == 403
+        assert c.post("/v1/models/toy-image/load", headers=h_admin).status_code == 200
+
+        # Tenant isolation on async detection jobs
+        job = c.post("/v1/detect/async/upload", files={"file": ("t.png", png(90))},
+                     data={"models": "toy-image"}, headers=h_acme).json()
+        assert c.get(f"/v1/detect/jobs/{job['id']}", headers=h_acme).status_code == 200
+        assert c.get(f"/v1/detect/jobs/{job['id']}", headers=h_beta).status_code == 404
+        assert c.get(f"/v1/detect/jobs/{job['id']}", headers=h_admin).status_code == 200
+
+        # Prometheus latency histograms are emitted with cumulative buckets
+        m = c.get("/metrics").text
+        assert "# TYPE forensix_request_duration_seconds histogram" in m
+        assert 'forensix_request_duration_seconds_bucket{model="toy-image",family="image",le="+Inf"}' in m
+        assert 'forensix_request_duration_seconds_count{model="toy-image",family="image"}' in m
+
+        # Audit log captured actor, tenant, request_id, sha256 — and never raw API secrets
+        raw_log = audit_file.read_text()
+        assert "secret-kyc-acme" not in raw_log and "secret-ops-admin" not in raw_log
+        records = [json.loads(line) for line in raw_log.splitlines() if line]
+        detect_rec = next(rec for rec in records if rec["action"] == "detect" and rec["request_id"] == "req-trace-123")
+        assert detect_rec["actor"] == "svc-kyc" and detect_rec["tenant"] == "acme" and detect_rec["sha256"]
+        assert any(rec["action"] == "model.load" and rec["actor"] == "ops-admin" for rec in records)

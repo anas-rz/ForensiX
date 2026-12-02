@@ -4,9 +4,11 @@ import hashlib
 import json
 import shutil
 import subprocess
-from dataclasses import dataclass
+import threading
+from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 IMAGE_FORMATS = {"JPEG": ".jpg", "MPO": ".jpg", "PNG": ".png", "WEBP": ".webp", "BMP": ".bmp", "TIFF": ".tif"}
@@ -40,6 +42,49 @@ class MediaInfo:
         if self.kind == "image":
             return IMAGE_FORMATS[self.image_format]
         return ".mp4" if self.kind == "video" else ".wav"
+
+
+@dataclass
+class MediaContext:
+    """Request-scoped decoded media cache shared across all models scoring one upload.
+
+    Instead of every image or audio detector opening and decoding the same file
+    independently, ``MediaContext`` decodes the RGB image or 16 kHz mono waveform
+    lazily on first use and serves the cached array to every subsequent model.
+    """
+
+    path: Path
+    original: Path
+    sha256: str
+    info: MediaInfo
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    _image_rgb: np.ndarray | None = field(default=None, repr=False)
+    _audio_16k: np.ndarray | None = field(default=None, repr=False)
+    decode_counts: dict[str, int] = field(default_factory=lambda: {"image": 0, "audio": 0})
+
+    def image_rgb(self) -> np.ndarray:
+        """Decoded ``(H, W, 3)`` uint8 RGB image, cached for the lifetime of the request."""
+        if self._image_rgb is not None:
+            return self._image_rgb
+        with self._lock:
+            if self._image_rgb is None:
+                from forensix.image.io import load_image
+
+                self._image_rgb = np.ascontiguousarray(np.asarray(load_image(self.path), dtype=np.uint8))
+                self.decode_counts["image"] += 1
+            return self._image_rgb
+
+    def audio_16k(self) -> np.ndarray:
+        """Decoded 16 kHz mono float32 waveform, cached for the lifetime of the request."""
+        if self._audio_16k is not None:
+            return self._audio_16k
+        with self._lock:
+            if self._audio_16k is None:
+                from forensix.audio.io import load_audio
+
+                self._audio_16k = load_audio(self.path, 16000)
+                self.decode_counts["audio"] += 1
+            return self._audio_16k
 
 
 def sha256_file(path: Path) -> str:

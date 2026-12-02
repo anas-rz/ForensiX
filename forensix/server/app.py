@@ -27,11 +27,23 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 import forensix
+from forensix.server.audit import AuditLogger
+from forensix.server.auth import Actor, Authenticator
 from forensix.server.calibration import Jobs
 from forensix.server.config import ServerConfig
-from forensix.server.manager import NEEDS_WEIGHTS, ModelManager
-from forensix.server.media import MediaInfo, applicable, bound_video, probe, sha256_file
+from forensix.server.detection_jobs import DetectionJobs
+from forensix.server.ingest import (
+    ALLOWED_WEBHOOK_SCHEMES,
+    IngestError,
+    PayloadTooLargeError,
+    SSRFBlockedError,
+    fetch_url,
+    validate_url,
+)
+from forensix.server.manager import LATENCY_BUCKETS, NEEDS_WEIGHTS, ModelManager
+from forensix.server.media import MediaContext, MediaInfo, applicable, bound_video, probe, sha256_file
 from forensix.server.telemetry import Telemetry
+from forensix.server.tracing import start_span
 
 log = logging.getLogger("forensix.server")
 
@@ -100,6 +112,19 @@ class ActiveRequest(BaseModel):
     version: int | None = Field(description="Version to use for predictions; null for uncalibrated scores")
 
 
+class DetectUrlRequest(BaseModel):
+    url: str = Field(..., description="HTTP(S), s3://, or gs:// URL to score (SSRF-checked)")
+    models: list[str] | None = Field(None, description="Model names; default: by media type")
+    identity: str | None = Field(None, description="Enrolled identity, for identity models")
+    details: bool = Field(False, description="Include each model's evidence")
+    segments: bool = Field(False, description="Include per-segment scores")
+
+
+class DetectAsyncRequest(DetectUrlRequest):
+    webhook_url: str | None = Field(None, description="Optional HTTPS/HTTP webhook notified on completion")
+    webhook_secret: str | None = Field(None, description="Optional HMAC-SHA256 signing secret for this delivery")
+
+
 def to_jsonable(x):
     """Numpy values, tuples and non-string keys made JSON-safe; NaN and inf become null."""
     if isinstance(x, dict):
@@ -121,7 +146,15 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     config = config or ServerConfig.load()
     manager = ModelManager(config)
     jobs = Jobs(manager.store, manager, config)
+    detect_jobs = DetectionJobs(
+        max_workers=config.max_async_detect_workers,
+        persist_dir=(Path(config.calibration_dir) / "detect_jobs") if config.calibration_dir else None,
+        allow_private_urls=config.allow_private_urls,
+        default_webhook_secret=config.webhook_secret,
+    )
     telemetry = Telemetry()
+    authenticator = Authenticator(config.api_key, config.admin_key, config.api_keys)
+    audit = AuditLogger(config.audit_log_path)
     state = {"ready": False, "started": time.time(), "inflight": 0}
     detect_sem: asyncio.Semaphore | None = (
         asyncio.Semaphore(config.max_concurrent_requests) if config.max_concurrent_requests > 0 else None
@@ -140,6 +173,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         telemetry.start_sampler(lambda: {"models_loaded": len(manager.loaded())})
         yield
         telemetry.stop()
+        detect_jobs.shutdown()
 
     app = FastAPI(title="ForensiX", version=_version(), lifespan=lifespan,
                   description="ForensiX: detect deepfakes and AI-generated images, video and voices, verify provenance, "
@@ -147,6 +181,18 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     app.state.manager = manager
     app.state.telemetry = telemetry
     app.state.config = config
+    app.state.audit = audit
+    app.state.detect_jobs = detect_jobs
+
+    @app.middleware("http")
+    async def request_id_middleware(request: Request, call_next):
+        rid = request.headers.get("x-request-id") or uuid.uuid4().hex
+        request.state.request_id = rid
+        with start_span("forensix.http", {"http.method": request.method, "http.path": request.url.path, "request.id": rid}):
+            response = await call_next(request)
+        response.headers["X-Request-ID"] = rid
+        return response
+
     if config.cors_origins:
         app.add_middleware(
             CORSMiddleware,
@@ -156,29 +202,30 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             allow_headers=["*"],
         )
 
-    def check_key(request: Request, admin: bool = False) -> None:
-        expected = (config.admin_key or config.api_key) if admin else config.api_key
-        if not expected:
-            return
-        given = request.headers.get("x-api-key") or ""
-        auth = request.headers.get("authorization", "")
-        if auth.lower().startswith("bearer "):
-            given = auth[7:]
-        if not secrets.compare_digest(given.encode(), expected.encode()):
-            raise HTTPException(401, "Missing or wrong API key")
+    def req_id(request: Request | None) -> str | None:
+        return getattr(request.state, "request_id", None) if request is not None else None
 
-    def user(request: Request) -> None:
-        check_key(request)
+    def user(request: Request) -> Actor:
+        return authenticator.require(request, "read")
 
-    def admin(request: Request) -> None:
-        check_key(request, admin=True)
+    def detector_actor(request: Request) -> Actor:
+        return authenticator.require(request, "detect")
 
-    def shared_writer(request: Request) -> None:
+    def admin(request: Request) -> Actor:
+        return authenticator.require(request, "admin")
+
+    def enroll_writer(request: Request) -> Actor:
+        if not config.admin_endpoints:
+            raise HTTPException(409, "This instance serves predictions only; datasets, calibrations and "
+                                     "identities are managed by the manager instance")
+        return authenticator.require(request, "enroll")
+
+    def shared_writer(request: Request) -> Actor:
         """Endpoints that change shared state: off on inference replicas (admin_endpoints=false)."""
         if not config.admin_endpoints:
             raise HTTPException(409, "This instance serves predictions only; datasets, calibrations and "
                                      "identities are managed by the manager instance")
-        check_key(request, admin=True)
+        return authenticator.require(request, "calibrate")
 
     def model_or_404(name: str) -> str:
         """The model's family, or 404."""
@@ -215,11 +262,12 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     @app.get("/v1/server", tags=["service"], dependencies=[Depends(user)])
     async def server_info():
         """Server settings that clients and the UI need (no secrets)."""
-        return {"version": _version(), "device": config.device, "max_loaded": config.max_loaded,
+        return {"version": _version(), "device": config.device, "precision": config.precision,
+                "max_loaded": config.max_loaded,
                 "preload": config.preload, "default_models": config.default_models,
                 "thresholds": config.thresholds, "fusions": sorted(config.fusions),
-                "trained_weights": sorted(config.weights), "auth": bool(config.api_key),
-                "admin_auth": bool(config.admin_key or config.api_key),
+                "trained_weights": sorted(config.weights), "auth": authenticator.enabled,
+                "admin_auth": authenticator.enabled,
                 "calibration_persistent": bool(config.calibration_dir),
                 "admin_endpoints": config.admin_endpoints,
                 "gallery_persistent": bool(config.gallery_dir),
@@ -254,7 +302,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
 
     def leaderboard_access(request: Request) -> None:
         if not config.public_leaderboard:
-            check_key(request)
+            authenticator.require(request, "read")
 
     @app.get("/v1/leaderboard", tags=["leaderboard"], dependencies=[Depends(leaderboard_access)])
     async def get_leaderboard():
@@ -297,20 +345,25 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         model_or_404(name)
         return describe(name)
 
-    @app.post("/v1/models/{name}/load", tags=["models"], dependencies=[Depends(admin)])
-    async def load_model(name: str):
+    @app.post("/v1/models/{name}/load", tags=["models"])
+    async def load_model(name: str, request: Request, actor: Actor = Depends(admin)):
         """Load (and warm up) a model now, so later requests don't wait for it."""
         model_or_404(name)
         try:
             entry = await run_in_threadpool(manager.get, name)
         except LookupError as e:
             raise HTTPException(409, str(e)) from None
+        audit.record(action="model.load", actor=actor.id, tenant=actor.tenant,
+                     request_id=req_id(request), resource=name, load_seconds=entry.load_seconds)
         return {"name": name, "loaded": True, "load_seconds": entry.load_seconds}
 
-    @app.delete("/v1/models/{name}", tags=["models"], dependencies=[Depends(admin)])
-    async def unload_model(name: str):
+    @app.delete("/v1/models/{name}", tags=["models"])
+    async def unload_model(name: str, request: Request, actor: Actor = Depends(admin)):
         model_or_404(name)
-        return {"name": name, "unloaded": await run_in_threadpool(manager.unload, name)}
+        unloaded = await run_in_threadpool(manager.unload, name)
+        audit.record(action="model.unload", actor=actor.id, tenant=actor.tenant,
+                     request_id=req_id(request), resource=name, unloaded=unloaded)
+        return {"name": name, "unloaded": unloaded}
 
     # -- detection ---------------------------------------------------------------
 
@@ -333,26 +386,26 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             raise HTTPException(400, "Empty file")
         return path
 
-    async def run_model(name: str, path: Path, sha: str, info: MediaInfo, identity: str | None,
-                        details: bool, segments: bool, original: Path | None = None) -> dict:
+    def run_model_sync(name: str, ctx: MediaContext, identity: str | None,
+                       details: bool, segments: bool) -> dict:
         family = manager.family(name)
-        if family == "provenance" and original is not None:
-            path = original  # credentials, watermarks and metadata live in the file as uploaded
+        path = ctx.original if family == "provenance" else ctx.path
         checks = members(name) if family == "fusion" else [(name, family)]
         for member, member_family in checks:
-            if reason := applicable(member, member_family, info):
+            if reason := applicable(member, member_family, ctx.info):
                 return {"status": "not_applicable", "reason": reason}
         if family == "identity" and not identity:
             return {"status": "not_applicable", "reason": f"{name} needs the identity form field"}
         start = time.perf_counter()
         try:
-            pred, cached, calibration = await run_in_threadpool(manager.predict, name, path, sha, identity)
+            with start_span("forensix.predict", {"model": name, "family": family, "modality": ctx.info.modality}):
+                pred, cached, calibration = manager.predict(name, path, ctx.sha256, identity, media_ctx=ctx)
         except LookupError as e:  # needs trained weights
             return {"status": "unavailable", "reason": str(e)}
         except Exception as e:  # undecodable media, no face track, ...
             log.warning("%s failed: %r", name, e)
             result = {"status": "error", "error": str(e)[:500], "seconds": round(time.perf_counter() - start, 3)}
-            telemetry.record(name, family, info.modality, result)
+            telemetry.record(name, family, ctx.info.modality, result)
             return result
         # a calibration sets its own threshold; config thresholds apply to uncalibrated scores
         threshold = pred.threshold if calibration else config.thresholds.get(name, pred.threshold)
@@ -370,29 +423,34 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         if family == "provenance":  # evidence, not a score: the label is the check's own
             d = pred.details
             result.update(label=d.get("label"), provenance={k: to_jsonable(d.get(k)) for k in ("verdict", "summary", "findings")})
-        telemetry.record(name, family, info.modality, result)
+        telemetry.record(name, family, ctx.info.modality, result)
         if segments:
             result["segments"] = to_jsonable(pred.segment_fake_probs)
         if details:
             result["details"] = to_jsonable(pred.details)
         return result
 
+    async def run_model(name: str, ctx: MediaContext, identity: str | None,
+                        details: bool, segments: bool) -> dict:
+        return await run_in_threadpool(run_model_sync, name, ctx, identity, details, segments)
+
+    def prepare_raw_sync(raw: Path, filename: str | None, tmp: Path) -> tuple[MediaContext, dict | None]:
+        with start_span("forensix.prepare", {"filename": filename}):
+            sha = sha256_file(raw)
+            info = probe(raw, config.max_image_pixels)
+            original = path = raw.rename(raw.with_suffix(info.suffix(Path(filename or "").suffix)))
+            bounded = None
+            if info.kind == "video":
+                path, bounded = bound_video(path, info, config.max_video_seconds, config.max_video_height, tmp)
+            return MediaContext(path=path, original=original, sha256=sha, info=info), bounded
+
     async def prepare(upload: UploadFile, tmp: Path,
-                      budget: list[int] | None = None) -> tuple[Path, str, MediaInfo, dict | None, Path]:
-        """Save, hash, probe and bound an upload: ``(path, sha256, info, bounded, original)``; ``original``
-        is the file as uploaded, ``path`` the one models score (re-encoded if it was too long or large)."""
+                      budget: list[int] | None = None) -> tuple[MediaContext, dict | None]:
         raw = await save_upload(upload, tmp, budget=budget)
-        sha = await run_in_threadpool(sha256_file, raw)
         try:
-            info = await run_in_threadpool(probe, raw, config.max_image_pixels)
+            return await run_in_threadpool(prepare_raw_sync, raw, upload.filename, tmp)
         except ValueError as e:
             raise HTTPException(415, str(e)) from None
-        original = path = raw.rename(raw.with_suffix(info.suffix(Path(upload.filename or "").suffix)))
-        bounded = None
-        if info.kind == "video":
-            path, bounded = await run_in_threadpool(bound_video, path, info, config.max_video_seconds,
-                                                    config.max_video_height, tmp)
-        return path, sha, info, bounded, original
 
     @asynccontextmanager
     async def admit_detection():
@@ -409,63 +467,216 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             if detect_sem is not None:
                 detect_sem.release()
 
+    def _detect_from_path_sync(raw: Path, filename: str | None, tmp: Path, models: list[str] | None,
+                               identity: str | None, details: bool, segments: bool,
+                               actor: Actor | None = None, request_id: str | None = None) -> dict:
+        start = time.perf_counter()
+        ctx, bounded = prepare_raw_sync(raw, filename, tmp)
+        names = models or config.default_models.get(ctx.info.modality, [])
+        results = [run_model_sync(n, ctx, identity, details, segments) for n in names]
+        elapsed = round(time.perf_counter() - start, 3)
+        payload = {
+            "id": uuid.uuid4().hex, "filename": filename, "sha256": ctx.sha256,
+            "media": {"kind": ctx.info.kind, "has_audio": ctx.info.has_audio, "duration_s": ctx.info.duration_s,
+                      "bounded": bounded},
+            "results": dict(zip(names, results)),
+            "seconds": elapsed,
+        }
+        if actor is not None:
+            audit.record(action="detect", actor=actor.id, tenant=actor.tenant, request_id=request_id,
+                         resource=filename, sha256=ctx.sha256, models=names, seconds=elapsed)
+        return payload
+
     async def detect_one(upload: UploadFile, models: list[str] | None, identity: str | None,
-                         details: bool, segments: bool, budget: list[int] | None = None) -> dict:
+                         details: bool, segments: bool, budget: list[int] | None = None,
+                         actor: Actor | None = None, request_id: str | None = None) -> dict:
         start = time.perf_counter()
         async with admit_detection():
             with tempfile.TemporaryDirectory(dir=config.tmp_dir) as tmp:
-                path, sha, info, bounded, original = await prepare(upload, Path(tmp), budget=budget)
-                names = models or config.default_models.get(info.modality, [])
-                results = await asyncio.gather(*(run_model(n, path, sha, info, identity, details, segments, original)
-                                                 for n in names))
+                ctx, bounded = await prepare(upload, Path(tmp), budget=budget)
+                names = models or config.default_models.get(ctx.info.modality, [])
+                results = await asyncio.gather(*(run_model(n, ctx, identity, details, segments) for n in names))
+        elapsed = round(time.perf_counter() - start, 3)
+        if actor is not None:
+            audit.record(action="detect", actor=actor.id, tenant=actor.tenant, request_id=request_id,
+                         resource=upload.filename, sha256=ctx.sha256, models=names, seconds=elapsed)
         return {
-            "id": uuid.uuid4().hex, "filename": upload.filename, "sha256": sha,
-            "media": {"kind": info.kind, "has_audio": info.has_audio, "duration_s": info.duration_s,
+            "id": uuid.uuid4().hex, "filename": upload.filename, "sha256": ctx.sha256,
+            "media": {"kind": ctx.info.kind, "has_audio": ctx.info.has_audio, "duration_s": ctx.info.duration_s,
                       "bounded": bounded},
             "results": dict(zip(names, results)),
-            "seconds": round(time.perf_counter() - start, 3),
+            "seconds": elapsed,
         }
 
-    def parse_models(models: str | None) -> list[str] | None:
+    def parse_models(models: str | list[str] | None) -> list[str] | None:
         if not models:
             return None
-        names = list(dict.fromkeys(m.strip() for m in models.split(",") if m.strip()))
+        raw_list = models if isinstance(models, list) else models.split(",")
+        names = list(dict.fromkeys(m.strip() for m in raw_list if m.strip()))
         for n in names:
             model_or_404(n)
         return names
 
-    @app.post("/v1/detect", tags=["detect"], dependencies=[Depends(user)])
+    def _map_ingest_error(e: Exception) -> HTTPException:
+        if isinstance(e, SSRFBlockedError):
+            return HTTPException(400, str(e))
+        if isinstance(e, PayloadTooLargeError):
+            return HTTPException(413, str(e))
+        if isinstance(e, IngestError):
+            return HTTPException(422, str(e))
+        return HTTPException(415, str(e))
+
+    @app.post("/v1/detect", tags=["detect"])
     async def detect(
+        request: Request,
         file: UploadFile = File(..., description="Image, video or audio"),
         models: str | None = Form(None, description="Comma-separated model names; default: by media type"),
         identity: str | None = Form(None, description="Enrolled identity, for identity models"),
         details: bool = Form(False, description="Include each model's evidence"),
         segments: bool = Form(False, description="Include per-segment scores"),
+        actor: Actor = Depends(detector_actor),
     ):
         """Score one file with the requested models (or the defaults for its media type)."""
-        return await detect_one(file, parse_models(models), identity, details, segments)
+        return await detect_one(file, parse_models(models), identity, details, segments,
+                                actor=actor, request_id=req_id(request))
 
-    @app.post("/v1/detect/batch", tags=["detect"], dependencies=[Depends(user)])
+    @app.post("/v1/detect/batch", tags=["detect"])
     async def detect_batch(
+        request: Request,
         files: list[UploadFile] = File(...),
         models: str | None = Form(None),
         identity: str | None = Form(None),
         details: bool = Form(False),
         segments: bool = Form(False),
+        actor: Actor = Depends(detector_actor),
     ):
         """Score several files. They run concurrently, so image and audio models batch them."""
         if config.max_batch_files > 0 and len(files) > config.max_batch_files:
             raise HTTPException(413, f"Batch has {len(files)} files; limit is {config.max_batch_files}")
         names = parse_models(models)
         budget = [int(config.max_batch_mb * 1024 * 1024)] if config.max_batch_mb > 0 else None
+        rid = req_id(request)
 
         async def one(f: UploadFile) -> dict:
             try:
-                return await detect_one(f, names, identity, details, segments, budget=budget)
+                return await detect_one(f, names, identity, details, segments, budget=budget,
+                                        actor=actor, request_id=rid)
             except HTTPException as e:
                 return {"filename": f.filename, "error": e.detail, "status_code": e.status_code}
 
         return {"results": await asyncio.gather(*(one(f) for f in files))}
+
+    @app.post("/v1/detect/url", tags=["detect"])
+    async def detect_url(req: DetectUrlRequest, request: Request, actor: Actor = Depends(detector_actor)):
+        """Fetch media from an HTTP(S), s3://, or gs:// URL (with SSRF protection) and score it synchronously."""
+        names = parse_models(req.models)
+        start = time.perf_counter()
+        async with admit_detection():
+            with tempfile.TemporaryDirectory(dir=config.tmp_dir) as tmp:
+                tmp_path = Path(tmp)
+                try:
+                    raw, filename = await run_in_threadpool(
+                        fetch_url, req.url, tmp_path, config.max_upload_mb,
+                        config.url_fetch_timeout_s, config.allow_private_urls,
+                    )
+                    ctx, bounded = await run_in_threadpool(prepare_raw_sync, raw, filename, tmp_path)
+                except (IngestError, ValueError) as e:
+                    raise _map_ingest_error(e) from None
+                run_names = names or config.default_models.get(ctx.info.modality, [])
+                results = await asyncio.gather(*(run_model(n, ctx, req.identity, req.details, req.segments)
+                                                 for n in run_names))
+        elapsed = round(time.perf_counter() - start, 3)
+        audit.record(action="detect.url", actor=actor.id, tenant=actor.tenant, request_id=req_id(request),
+                     resource=filename, sha256=ctx.sha256, models=run_names, seconds=elapsed)
+        return {
+            "id": uuid.uuid4().hex, "filename": filename, "sha256": ctx.sha256,
+            "media": {"kind": ctx.info.kind, "has_audio": ctx.info.has_audio, "duration_s": ctx.info.duration_s,
+                      "bounded": bounded},
+            "results": dict(zip(run_names, results)),
+            "seconds": elapsed,
+        }
+
+    @app.post("/v1/detect/async", tags=["detect"], status_code=202)
+    async def detect_async_url(req: DetectAsyncRequest, request: Request, actor: Actor = Depends(detector_actor)):
+        """Submit an asynchronous URL detection job with an optional signed webhook callback."""
+        names = parse_models(req.models)
+        try:
+            validate_url(req.url, allow_private=config.allow_private_urls)
+            if req.webhook_url:
+                validate_url(req.webhook_url, allow_private=config.allow_private_urls,
+                             allowed_schemes=ALLOWED_WEBHOOK_SCHEMES)
+        except IngestError as e:
+            raise _map_ingest_error(e) from None
+        rid = req_id(request)
+
+        def _runner() -> dict:
+            with tempfile.TemporaryDirectory(dir=config.tmp_dir) as tmp:
+                tmp_path = Path(tmp)
+                raw, filename = fetch_url(req.url, tmp_path, config.max_upload_mb,
+                                          config.url_fetch_timeout_s, config.allow_private_urls)
+                return _detect_from_path_sync(raw, filename, tmp_path, names, req.identity,
+                                              req.details, req.segments, actor=actor, request_id=rid)
+
+        job = detect_jobs.submit(
+            _runner, source=req.url, actor=actor.id, tenant=actor.tenant,
+            webhook_url=req.webhook_url, webhook_secret=req.webhook_secret,
+        )
+        return {**job, "poll_url": f"/v1/detect/jobs/{job['id']}"}
+
+    @app.post("/v1/detect/async/upload", tags=["detect"], status_code=202)
+    async def detect_async_upload(
+        request: Request,
+        file: UploadFile = File(...),
+        models: str | None = Form(None),
+        identity: str | None = Form(None),
+        details: bool = Form(False),
+        segments: bool = Form(False),
+        webhook_url: str | None = Form(None),
+        webhook_secret: str | None = Form(None),
+        actor: Actor = Depends(detector_actor),
+    ):
+        """Upload a file for asynchronous detection with an optional signed webhook callback."""
+        names = parse_models(models)
+        if webhook_url:
+            try:
+                validate_url(webhook_url, allow_private=config.allow_private_urls,
+                             allowed_schemes=ALLOWED_WEBHOOK_SCHEMES)
+            except IngestError as e:
+                raise _map_ingest_error(e) from None
+        staging = Path(tempfile.mkdtemp(prefix="forensix-async-", dir=config.tmp_dir))
+        try:
+            raw = await save_upload(file, staging)
+        except BaseException:
+            import shutil
+
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
+        filename = file.filename
+        rid = req_id(request)
+
+        def _runner() -> dict:
+            return _detect_from_path_sync(raw, filename, staging, names, identity,
+                                          details, segments, actor=actor, request_id=rid)
+
+        job = detect_jobs.submit(
+            _runner, source=filename or "upload", actor=actor.id, tenant=actor.tenant,
+            webhook_url=webhook_url, webhook_secret=webhook_secret, cleanup_dir=staging,
+        )
+        return {**job, "poll_url": f"/v1/detect/jobs/{job['id']}"}
+
+    @app.get("/v1/detect/jobs", tags=["detect"])
+    async def list_detect_jobs(actor: Actor = Depends(detector_actor)):
+        tenant = None if actor.has_scope("admin") else actor.tenant
+        return {"jobs": to_jsonable(detect_jobs.all(tenant=tenant))}
+
+    @app.get("/v1/detect/jobs/{job_id}", tags=["detect"])
+    async def get_detect_job(job_id: str, actor: Actor = Depends(detector_actor)):
+        job = detect_jobs.get(job_id)
+        if job is None:
+            raise HTTPException(404, f"Unknown detection job {job_id!r}")
+        if actor.tenant and not actor.has_scope("admin") and job.get("tenant") != actor.tenant:
+            raise HTTPException(404, f"Unknown detection job {job_id!r}")
+        return to_jsonable(job)
 
     # -- identities --------------------------------------------------------------
 
@@ -482,8 +693,9 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             raise HTTPException(409, str(e)) from None
         return {"model": model, "identities": names}
 
-    @app.post("/v1/identities/{identity}", tags=["identities"], dependencies=[Depends(shared_writer)])
-    async def enroll(identity: str, files: list[UploadFile] = File(...), model: str = Query("id-face")):
+    @app.post("/v1/identities/{identity}", tags=["identities"])
+    async def enroll(identity: str, request: Request, files: list[UploadFile] = File(...),
+                     model: str = Query("id-face"), actor: Actor = Depends(enroll_writer)):
         """Enroll (or add references to) a person from photos and/or videos."""
         model = identity_model(model)
         with tempfile.TemporaryDirectory(dir=config.tmp_dir) as tmp:
@@ -503,13 +715,18 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                 raise HTTPException(409, str(e)) from None
             except ValueError as e:
                 raise HTTPException(422, str(e)) from None
+        audit.record(action="identity.enroll", actor=actor.id, tenant=actor.tenant,
+                     request_id=req_id(request), resource=f"{model}:{identity}", n_files=len(files))
         return {"model": model, **to_jsonable(result)}
 
-    @app.delete("/v1/identities/{identity}", tags=["identities"], dependencies=[Depends(shared_writer)])
-    async def remove_identity(identity: str, model: str = Query("id-face")):
+    @app.delete("/v1/identities/{identity}", tags=["identities"])
+    async def remove_identity(identity: str, request: Request, model: str = Query("id-face"),
+                              actor: Actor = Depends(enroll_writer)):
         removed = await run_in_threadpool(manager.remove_identity, identity_model(model), identity)
         if not removed:
             raise HTTPException(404, f"{identity!r} is not enrolled in {model}")
+        audit.record(action="identity.remove", actor=actor.id, tenant=actor.tenant,
+                     request_id=req_id(request), resource=f"{model}:{identity}")
         return {"model": model, "identity": identity, "removed": True}
 
     # -- calibration -------------------------------------------------------------
@@ -682,11 +899,11 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     if config.metrics:
         def metrics_access(request: Request) -> None:
             if config.metrics_auth:
-                check_key(request, admin=True)
+                authenticator.require(request, "admin")
 
         @app.get("/metrics", include_in_schema=False, dependencies=[Depends(metrics_access)])
         async def metrics():
-            """Prometheus text format: server, per-model and job counters."""
+            """Prometheus text format: server, per-model and job counters + latency histograms."""
             return PlainTextResponse(prometheus_metrics(manager, jobs, state), media_type="text/plain; version=0.0.4")
 
     if config.ui:
@@ -740,6 +957,22 @@ def prometheus_metrics(manager, jobs, state) -> str:
     metric("load_seconds", "gauge", "Seconds the model took to load", per("load_seconds"))
     metric("batches_total", "counter", "Dynamic batches run per model", per("batches"))
     metric("batched_items_total", "counter", "Items scored in dynamic batches per model", per("batched_items"))
+    # Latency histogram per model (cumulative buckets + _sum + _count)
+    lines.append("# HELP forensix_request_duration_seconds Per-model prediction latency in seconds")
+    lines.append("# TYPE forensix_request_duration_seconds histogram")
+    for name, m in stats.items():
+        counts = m.get("hist_counts") or []
+        if not counts:
+            continue
+        base_tag = f'model="{name}",family="{m["family"]}"'
+        cumulative = 0
+        for bound, c in zip(LATENCY_BUCKETS, counts[:-1]):
+            cumulative += c
+            lines.append(f'forensix_request_duration_seconds_bucket{{{base_tag},le="{bound:g}"}} {cumulative}')
+        cumulative += counts[-1]
+        lines.append(f'forensix_request_duration_seconds_bucket{{{base_tag},le="+Inf"}} {cumulative}')
+        lines.append(f"forensix_request_duration_seconds_sum{{{base_tag}}} {float(m.get('hist_sum', 0.0)):.6g}")
+        lines.append(f"forensix_request_duration_seconds_count{{{base_tag}}} {int(m.get('hist_total', 0))}")
     by_status: dict[str, int] = {}
     for j in jobs.all():
         by_status[j["status"]] = by_status.get(j["status"], 0) + 1

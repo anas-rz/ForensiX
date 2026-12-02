@@ -1,3 +1,4 @@
+import contextlib
 from typing import Iterable, Sequence
 
 import numpy as np
@@ -8,6 +9,14 @@ from forensix.audio.io import AudioInput, load_audio
 from forensix.types import Prediction
 
 CLIP_SCORES = ("mean", "first", "max-window")
+_AMP_DTYPES = {"fp32": None, "bf16": torch.bfloat16, "fp16": torch.float16}
+
+
+def _amp_context(device: torch.device, precision: str):
+    dtype = _AMP_DTYPES.get(precision)
+    if dtype is None or (device.type == "cpu" and dtype == torch.float16):
+        return contextlib.nullcontext()
+    return torch.amp.autocast(device_type=device.type, dtype=dtype)
 
 
 def split_windows(x: np.ndarray, window: int, pad_short: bool = True) -> np.ndarray:
@@ -52,14 +61,18 @@ class AudioDetector:
         threshold: float = 0.5,
         pad_short: bool = True,
         clip_score: str = "mean",
+        precision: str = "fp32",
     ):
         if clip_score not in CLIP_SCORES:
             raise ValueError(f"clip_score must be one of {CLIP_SCORES}, not {clip_score!r}")
+        if precision not in _AMP_DTYPES:
+            raise ValueError(f"precision must be one of {tuple(_AMP_DTYPES)}, not {precision!r}")
         self.name = name
         self.clip_score = clip_score
         self.window = window
         self.pad_short = pad_short
         self.threshold = threshold
+        self.precision = precision
         self.device = torch.device(device)
         self.network = network.to(self.device).eval()
 
@@ -89,13 +102,14 @@ class AudioDetector:
         ]
         # windows of different lengths can't share a batch
         groups = [np.concatenate(per_clip)] if self.pad_short else per_clip
-        probs = np.concatenate(
-            [
-                self._fake_probs(torch.from_numpy(chunk).to(self.device)).cpu().numpy()
-                for group in groups
-                for chunk in _chunks(group, batch_size)
-            ]
-        )
+        with _amp_context(self.device, self.precision):
+            probs = np.concatenate(
+                [
+                    self._fake_probs(torch.from_numpy(chunk).to(self.device)).float().cpu().numpy()
+                    for group in groups
+                    for chunk in _chunks(group, batch_size)
+                ]
+            )
         preds, i = [], 0
         for clip in per_clip:
             seg = probs[i : i + len(clip)]

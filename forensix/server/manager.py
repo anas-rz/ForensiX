@@ -27,6 +27,10 @@ log = logging.getLogger("forensix.server")
 BATCHED_FAMILIES = {"image", "audio"}
 # models that only work after training, so they need a checkpoint in ServerConfig.weights
 NEEDS_WEIGHTS = {"avcons", "avid", "id-motion", "person-detector"}
+# Prometheus latency histogram upper bounds (seconds)
+LATENCY_BUCKETS: tuple[float, ...] = (
+    0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0
+)
 
 
 @dataclass
@@ -47,6 +51,19 @@ class Entry:
     busy_seconds: float = 0.0
     batches: int = 0
     batched_items: int = 0
+    hist_counts: list[int] = field(default_factory=lambda: [0] * (len(LATENCY_BUCKETS) + 1))
+    hist_sum: float = 0.0
+    hist_total: int = 0
+
+    def observe_latency(self, seconds: float) -> None:
+        """Record one inference latency observation into Prometheus histogram buckets (caller holds stats_lock)."""
+        self.hist_sum += seconds
+        self.hist_total += 1
+        for i, bound in enumerate(LATENCY_BUCKETS):
+            if seconds <= bound:
+                self.hist_counts[i] += 1
+                return
+        self.hist_counts[-1] += 1
 
 
 def _prediction_to_json(pred: Prediction) -> str:
@@ -141,9 +158,9 @@ class Batcher:
         self.thread = threading.Thread(target=self._run, name=f"batcher-{entry.name}", daemon=True)
         self.thread.start()
 
-    def submit(self, path: Path) -> Future:
+    def submit(self, item) -> Future:
         future: Future = Future()
-        self.queue.put((path, future))
+        self.queue.put((item, future))
         return future
 
     def stop(self) -> None:
@@ -168,22 +185,28 @@ class Batcher:
             self._score(batch)
 
     def _score(self, batch) -> None:
-        paths = [p for p, _ in batch]
+        items = [p for p, _ in batch]
         with self.entry.stats_lock:
             self.entry.batches += 1
             self.entry.batched_items += len(batch)
+        kwargs = {"batch_size": self.max_batch}
+        if self.entry.family == "audio":
+            kwargs["sample_rate"] = 16000
         with self.entry.lock:
             try:
-                preds = self.entry.detector.predict_batch(paths, batch_size=self.max_batch)
+                preds = self.entry.detector.predict_batch(items, **kwargs)
             except Exception:
                 preds = None  # one bad file fails the whole batch: score one by one
             if preds is not None:
                 for (_, future), pred in zip(batch, preds):
                     future.set_result(pred)
                 return
-            for path, future in batch:
+            for item, future in batch:
                 try:
-                    future.set_result(self.entry.detector.predict(path))
+                    if self.entry.family == "audio" and isinstance(item, np.ndarray):
+                        future.set_result(self.entry.detector.predict(item, sample_rate=16000))
+                    else:
+                        future.set_result(self.entry.detector.predict(item))
                 except Exception as e:
                     future.set_exception(e)
 
@@ -279,6 +302,8 @@ class ModelManager:
             except ImportError as e:  # an optional package (e.g. the provenance extra) isn't installed
                 raise LookupError(str(e)) from e
         family = self.family(name)
+        if hasattr(detector, "precision"):
+            detector.precision = self.config.precision
         entry = Entry(name, family, detector)
         if family == "identity":
             gallery = self._gallery_path(name)
@@ -329,16 +354,17 @@ class ModelManager:
     # -- scoring -----------------------------------------------------------------
 
     def predict(self, name: str, path: Path, sha256: str, identity: str | None = None,
-                raw: bool = False) -> tuple[Prediction, bool, str | None]:
+                raw: bool = False, media_ctx=None) -> tuple[Prediction, bool, str | None]:
         """``(prediction, from_cache, calibration_version)``; ``raw`` skips calibration.
         Blocking: call it from a worker thread."""
-        pred, cached = self._predict_raw(name, path, sha256, identity)
+        pred, cached = self._predict_raw(name, path, sha256, identity, media_ctx=media_ctx)
         cal = None if raw else self.calibration(name)
         if cal is None:
             return pred, cached, None
         return CalibratedDetector(SimpleNamespace(name=name), cal[1]).calibrate(pred), cached, cal[0]
 
-    def _predict_raw(self, name: str, path: Path, sha256: str, identity: str | None) -> tuple[Prediction, bool]:
+    def _predict_raw(self, name: str, path: Path, sha256: str, identity: str | None,
+                     media_ctx=None) -> tuple[Prediction, bool]:
         entry = self.get(name)
         if entry.family == "identity":
             with entry.lock:
@@ -349,21 +375,32 @@ class ModelManager:
             with entry.stats_lock:
                 entry.cache_hits += 1
             return cached, True
+        # Reuse request-scoped decoded image/audio arrays when available so multi-model requests decode once
+        model_input = path
+        if media_ctx is not None:
+            if entry.family == "image" and media_ctx.info.kind == "image":
+                model_input = media_ctx.image_rgb()
+            elif entry.family == "audio":
+                model_input = media_ctx.audio_16k()
         start = time.perf_counter()
         failed = False
         try:
             if entry.batcher is not None:
-                pred = entry.batcher.submit(path).result()
+                pred = entry.batcher.submit(model_input).result()
             elif entry.family == "identity":
                 if not identity:
                     raise ValueError(f"{name} needs an identity to check against")
                 with entry.lock:
                     start = time.perf_counter()  # time the work, not the wait for the lock
                     pred = entry.detector.predict(path, identity=identity)
+            elif entry.family == "audio" and isinstance(model_input, np.ndarray):
+                with entry.lock:
+                    start = time.perf_counter()
+                    pred = entry.detector.predict(model_input, sample_rate=16000)
             else:
                 with entry.lock:
                     start = time.perf_counter()
-                    pred = entry.detector.predict(path)
+                    pred = entry.detector.predict(model_input)
         except Exception:
             failed = True
             raise
@@ -372,6 +409,7 @@ class ModelManager:
             with entry.stats_lock:
                 entry.calls += 1
                 entry.busy_seconds += elapsed
+                entry.observe_latency(elapsed)
                 if failed:
                     entry.errors += 1
         self._cache_put(key, pred)
@@ -466,5 +504,8 @@ class ModelManager:
                     "mean_batch_size": round(e.batched_items / e.batches, 2) if e.batches else None,
                     "busy_seconds": round(e.busy_seconds, 3), "batches": e.batches,
                     "batched_items": e.batched_items,
+                    "hist_counts": list(e.hist_counts),
+                    "hist_sum": e.hist_sum,
+                    "hist_total": e.hist_total,
                 }
         return out
