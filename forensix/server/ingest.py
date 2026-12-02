@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import ipaddress
 import json
 import logging
 import socket
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -34,6 +36,9 @@ class PayloadTooLargeError(IngestError):
 
 def _check_ip(ip_str: str) -> None:
     ip = ipaddress.ip_address(ip_str)
+    # Also unwrap IPv4-mapped IPv6 addresses (e.g. ::ffff:127.0.0.1)
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
     if (
         ip.is_private
         or ip.is_loopback
@@ -45,6 +50,27 @@ def _check_ip(ip_str: str) -> None:
         raise SSRFBlockedError(f"Blocked non-public destination IP: {ip_str}")
 
 
+def _resolve_and_validate(host: str, port: int, allow_private: bool) -> str:
+    """Resolve ``host`` once, validate every returned IP against SSRF, and return a pinned IP."""
+    try:
+        ipaddress.ip_address(host)
+        if not allow_private:
+            _check_ip(host)
+        return host
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as e:
+        raise IngestError(f"Could not resolve hostname {host!r}: {e}") from None
+    if not infos:
+        raise IngestError(f"No addresses found for hostname {host!r}")
+    for info in infos:
+        if not allow_private:
+            _check_ip(info[4][0])
+    return str(infos[0][4][0])
+
+
 def validate_url(url: str, *, allow_private: bool = False, allowed_schemes: set[str] | None = None) -> urllib.parse.ParseResult:
     """Validate URL scheme, hostname, and resolved IP addresses against SSRF."""
     schemes = allowed_schemes or ALLOWED_FETCH_SCHEMES
@@ -53,22 +79,54 @@ def validate_url(url: str, *, allow_private: bool = False, allowed_schemes: set[
         raise IngestError(f"Unsupported URL scheme {parsed.scheme!r}; allowed: {sorted(schemes)}")
     if not parsed.hostname:
         raise IngestError("URL is missing a hostname")
-    if parsed.scheme.lower() in {"http", "https"} and not allow_private:
-        host = parsed.hostname
-        try:
-            # Literal IP address?
-            _check_ip(host)
-        except ValueError:
-            try:
-                infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80),
-                                           type=socket.SOCK_STREAM)
-            except socket.gaierror as e:
-                raise IngestError(f"Could not resolve hostname {host!r}: {e}") from None
-            if not infos:
-                raise IngestError(f"No addresses found for hostname {host!r}")
-            for info in infos:
-                _check_ip(info[4][0])
+    if parsed.scheme.lower() in {"http", "https"}:
+        port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+        _resolve_and_validate(parsed.hostname, port, allow_private)
     return parsed
+
+
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    """Connects directly to the validated IP (closing DNS-rebinding TOCTOU) while keeping Host intact."""
+
+    def __init__(self, host, port=None, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, *, allow_private: bool = False, **kw):
+        super().__init__(host, port=port, timeout=timeout, **kw)
+        self._allow_private = allow_private
+
+    def connect(self):
+        pinned_ip = _resolve_and_validate(self.host, self.port, self._allow_private)
+        self.sock = socket.create_connection((pinned_ip, self.port), self.timeout, self.source_address)
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """Connects directly to the validated IP while preserving TLS SNI and certificate hostname verification."""
+
+    def __init__(self, host, port=None, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, *, allow_private: bool = False, **kw):
+        super().__init__(host, port=port, timeout=timeout, **kw)
+        self._allow_private = allow_private
+
+    def connect(self):
+        pinned_ip = _resolve_and_validate(self.host, self.port, self._allow_private)
+        raw_sock = socket.create_connection((pinned_ip, self.port), self.timeout, self.source_address)
+        ctx = getattr(self, "_context", None) or ssl.create_default_context()
+        self.sock = ctx.wrap_socket(raw_sock, server_hostname=self.host)
+
+
+class _PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def __init__(self, allow_private: bool):
+        super().__init__()
+        self._allow_private = allow_private
+
+    def http_open(self, req):
+        return self.do_open(lambda *a, **kw: _PinnedHTTPConnection(*a, allow_private=self._allow_private, **kw), req)
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, allow_private: bool):
+        super().__init__()
+        self._allow_private = allow_private
+
+    def https_open(self, req):
+        return self.do_open(lambda *a, **kw: _PinnedHTTPSConnection(*a, allow_private=self._allow_private, **kw), req)
 
 
 class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -79,6 +137,14 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
         resolved = urllib.parse.urljoin(req.full_url, newurl)
         validate_url(resolved, allow_private=self.allow_private, allowed_schemes={"http", "https"})
         return super().redirect_request(req, fp, code, msg, headers, resolved)
+
+
+def _safe_opener(allow_private: bool) -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(
+        _PinnedHTTPHandler(allow_private),
+        _PinnedHTTPSHandler(allow_private),
+        _SafeRedirectHandler(allow_private),
+    )
 
 
 def _fetch_s3(parsed: urllib.parse.ParseResult, dest: Path, limit_bytes: int) -> None:
@@ -148,7 +214,7 @@ def fetch_url(
         _fetch_gcs(parsed, dest, limit_bytes)
         return dest, filename
 
-    opener = urllib.request.build_opener(_SafeRedirectHandler(allow_private=allow_private))
+    opener = _safe_opener(allow_private)
     req = urllib.request.Request(url, headers={"User-Agent": "ForensiX-Server/1.0"})
     try:
         with opener.open(req, timeout=timeout_s) as resp:
@@ -215,7 +281,7 @@ def deliver_webhook(
     if secret:
         headers["X-ForensiX-Signature"] = sign_webhook_payload(secret, ts, body)
 
-    opener = urllib.request.build_opener(_SafeRedirectHandler(allow_private=allow_private))
+    opener = _safe_opener(allow_private)
     last_error = None
     last_status = None
     attempts = max(1, retries)

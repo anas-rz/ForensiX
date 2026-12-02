@@ -48,6 +48,10 @@ _SRM_KERNELS = (
 )
 
 
+_SOBEL_X = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], dtype=np.float32) / 8.0
+_SOBEL_Y = _SOBEL_X.T
+
+
 def _block_pool(arr: np.ndarray, grid: int) -> np.ndarray:
     """Pool a 2D map into a ``(grid, grid)`` array of block means."""
     h, w = arr.shape
@@ -59,29 +63,56 @@ def _block_pool(arr: np.ndarray, grid: int) -> np.ndarray:
     return cropped.reshape(gh, bh, gw, bw).mean(axis=(1, 3))
 
 
-def _robust_zmap(grid_vals: np.ndarray) -> np.ndarray:
-    """Modified z-score relative to the image's own spatial median and MAD."""
-    med = float(np.median(grid_vals))
-    mad = float(np.median(np.abs(grid_vals - med)))
-    scale = max(1.4826 * mad, float(np.std(grid_vals)) * 0.25, 1e-3)
-    return np.abs(grid_vals - med) / scale
+def _texture_conditioned_zmap(signal_grid: np.ndarray, texture_grid: np.ndarray) -> np.ndarray:
+    """Modified z-score of ``signal_grid`` after regressing out expected linear dependence on
+    local edge/texture energy (``texture_grid``). Natural sharp edges (eyes, hair, text) have
+    proportionally larger ELA and SRM residuals; conditioning on local gradient magnitude
+    prevents natural high-contrast regions from masquerading as splices."""
+    x = texture_grid.ravel().astype(np.float64)
+    y = signal_grid.ravel().astype(np.float64)
+    # Robust Huber-like IRLS linear fit (3 iterations) so an actual spliced outlier doesn't pull the line
+    a, b = 0.0, float(np.median(y))
+    if np.std(x) > 1e-4:
+        w = np.ones_like(x)
+        for _ in range(3):
+            W = w / (w.sum() + 1e-12)
+            mx = float(np.sum(W * x))
+            my = float(np.sum(W * y))
+            var_x = float(np.sum(W * (x - mx) ** 2))
+            a = float(np.sum(W * (x - mx) * (y - my)) / var_x) if var_x > 1e-8 else 0.0
+            a = max(0.0, a)  # residual energy increases with texture, never decreases
+            b = my - a * mx
+            r = np.abs(y - (a * x + b))
+            scale = max(1.4826 * float(np.median(r)), 1e-3)
+            w = 1.0 / np.maximum(1.0, r / (1.5 * scale))
+    resid = np.abs(signal_grid - (a * texture_grid + b))
+    med = float(np.median(resid))
+    mad = float(np.median(np.abs(resid - med)))
+    scale = max(1.4826 * mad, float(np.std(resid)) * 0.4, 0.25)
+    return np.abs(resid - med) / scale
 
 
-def _srm_noise_map(gray: np.ndarray, grid: int) -> np.ndarray:
-    """Spatial inconsistency of SRM high-pass noise residuals."""
+def _gradient_grid(gray: np.ndarray, grid: int) -> np.ndarray:
+    gx = convolve(gray, _SOBEL_X, mode="reflect")
+    gy = convolve(gray, _SOBEL_Y, mode="reflect")
+    mag = np.hypot(gx, gy)
+    return _block_pool(mag, grid)
+
+
+def _srm_noise_map(gray: np.ndarray, tex_grid: np.ndarray, grid: int) -> np.ndarray:
+    """Texture-conditioned spatial inconsistency of SRM high-pass noise residuals."""
     energies = []
     for k in _SRM_KERNELS:
         res = np.abs(convolve(gray, k, mode="reflect"))
-        # Suppress extreme edges so sharp object boundaries don't dominate over noise floor
         cap = float(np.percentile(res, 95)) + 1e-4
         res = np.minimum(res, cap)
         energies.append(_block_pool(res, grid))
     pooled = np.mean(energies, axis=0)
-    return _robust_zmap(pooled)
+    return _texture_conditioned_zmap(pooled, tex_grid)
 
 
-def _ela_map(pil_img: Image.Image, grid: int, quality: int = 90) -> np.ndarray:
-    """Spatial Error Level Analysis (JPEG Q90 recompression residual inconsistency)."""
+def _ela_map(pil_img: Image.Image, tex_grid: np.ndarray, grid: int, quality: int = 90) -> np.ndarray:
+    """Texture-conditioned Error Level Analysis (JPEG Q90 recompression residual)."""
     buf = io.BytesIO()
     pil_img.save(buf, format="JPEG", quality=quality)
     buf.seek(0)
@@ -89,13 +120,12 @@ def _ela_map(pil_img: Image.Image, grid: int, quality: int = 90) -> np.ndarray:
         recomp_arr = np.asarray(recomp.convert("RGB"), dtype=np.float32)
     orig_arr = np.asarray(pil_img, dtype=np.float32)
     diff = np.abs(orig_arr - recomp_arr).mean(axis=2)
-    return _robust_zmap(_block_pool(diff, grid))
+    return _texture_conditioned_zmap(_block_pool(diff, grid), tex_grid)
 
 
-def _hf_spectral_map(gray: np.ndarray, grid: int) -> np.ndarray:
-    """Block-wise high-frequency energy deviation (spots smooth inpainting or upscaled splices)."""
+def _hf_spectral_map(gray: np.ndarray, tex_grid: np.ndarray, grid: int) -> np.ndarray:
+    """Texture-conditioned local high-frequency standard deviation anomaly."""
     lap = np.abs(convolve(gray, _SRM_KERNELS[1], mode="reflect"))
-    # Local variance of high-pass response per block
     h, w = lap.shape
     gh = min(grid, max(1, h))
     gw = min(grid, max(1, w))
@@ -103,7 +133,7 @@ def _hf_spectral_map(gray: np.ndarray, grid: int) -> np.ndarray:
     bw = max(1, w // gw)
     blocks = lap[: bh * gh, : bw * gw].reshape(gh, bh, gw, bw)
     block_std = blocks.std(axis=(1, 3))
-    return _robust_zmap(block_std)
+    return _texture_conditioned_zmap(block_std, tex_grid)
 
 
 def extract_regions(heatmap: np.ndarray, threshold: float = 0.55, min_cells: int = 2) -> list[dict[str, Any]]:
@@ -182,13 +212,17 @@ def localize_with_detector(
 
 
 class ImageLocalizer:
-    """Multi-cue forensic manipulation localizer (SRM noise + ELA + HF spectral anomaly)."""
+    """Multi-cue forensic manipulation localizer (texture-conditioned SRM + ELA + HF spectral).
+
+    Reports ``score_type="anomaly"`` with ``threshold=None`` by default (calibrate on your own
+    real/manipulated images before using as a hard binary classifier).
+    """
 
     name = "img-localize"
 
-    def __init__(self, grid: int = 24, threshold: float = 0.55, region_threshold: float = 0.55):
+    def __init__(self, grid: int = 24, threshold: float | None = None, region_threshold: float = 0.55):
         self.grid = max(8, int(grid))
-        self.threshold = float(threshold)
+        self.threshold = float(threshold) if threshold is not None else None
         self.region_threshold = float(region_threshold)
 
     def predict(self, image: ImageInput) -> Prediction:
@@ -197,28 +231,28 @@ class ImageLocalizer:
         if arr.shape[0] < 16 or arr.shape[1] < 16:
             raise ValueError(f"Image too small for localization: {arr.shape[:2]}")
         gray = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+        tex_grid = _gradient_grid(gray, self.grid)
 
-        z_srm = _srm_noise_map(gray, self.grid)
-        z_ela = _ela_map(pil, self.grid)
-        z_hf = _hf_spectral_map(gray, self.grid)
+        z_srm = _srm_noise_map(gray, tex_grid, self.grid)
+        z_ela = _ela_map(pil, tex_grid, self.grid)
+        z_hf = _hf_spectral_map(gray, tex_grid, self.grid)
 
         fused_z = 0.45 * z_srm + 0.35 * z_ela + 0.20 * z_hf
-        # Map z-scores above normal variation (z > 1.5) smoothly into [0, 1]
-        heatmap = 1.0 - np.exp(-np.maximum(0.0, fused_z - 1.5) / 3.0)
+        # Map texture-conditioned z-scores above normal variation (z > 2.0) smoothly into [0, 1]
+        heatmap = 1.0 - np.exp(-np.maximum(0.0, fused_z - 2.0) / 3.5)
         heatmap = np.clip(heatmap, 0.0, 1.0).astype(np.float32)
 
         regions = extract_regions(heatmap, threshold=self.region_threshold, min_cells=2)
-        # Image-level manipulation score driven by localized peak concentration (98th percentile)
+        # Image-level anomaly score driven by localized peak concentration (98th percentile)
         p98 = float(np.percentile(heatmap, 98))
         p50 = float(np.median(heatmap))
-        # High contrast between localized anomaly peak and median background indicates localized edit
-        fake_prob = float(np.clip(0.75 * p98 + 0.25 * max(0.0, p98 - p50), 0.0, 1.0))
+        anomaly_score = float(np.clip(0.75 * p98 + 0.25 * max(0.0, p98 - p50), 0.0, 1.0))
 
         return Prediction(
             model=self.name,
-            fake_prob=round(fake_prob, 4),
+            fake_prob=round(anomaly_score, 4),
             threshold=self.threshold,
-            score_type="probability",
+            score_type="anomaly",
             details={
                 "grid": list(heatmap.shape),
                 "heatmap": np.round(heatmap, 4).tolist(),

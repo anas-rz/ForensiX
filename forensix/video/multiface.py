@@ -270,11 +270,18 @@ def analyze_faces(
         face_detector: Optional custom multi-face detector ``(rgb) -> [(x1, y1, x2, y2, score), ...]``.
     """
     if isinstance(video_or_frames, (str, PathLike)):
+        import cv2
         from forensix.video.io import read_frames
 
         frames, frame_indices = read_frames(video_or_frames, n_frames)
-        # Estimate timestamps from frame index (fallback 25 fps if metadata unavailable)
-        frame_times = [float(i) / 25.0 for i in frame_indices]
+        cap = cv2.VideoCapture(str(video_or_frames))
+        try:
+            fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
+        finally:
+            cap.release()
+        if not np.isfinite(fps) or fps <= 0.0:
+            fps = 25.0
+        frame_times = [float(i) / fps for i in frame_indices]
     else:
         frames = list(video_or_frames)
         frame_times = list(times) if times is not None else [float(i) for i in range(len(frames))]

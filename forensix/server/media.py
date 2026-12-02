@@ -17,6 +17,7 @@ KNOWN_SUFFIXES = {
     "image": {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"},
     "video": {".mp4", ".avi", ".mov", ".mkv", ".webm", ".m4v"},
     "audio": {".wav", ".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus"},
+    "document": {".pdf"},
 }
 
 
@@ -41,6 +42,8 @@ class MediaInfo:
             return original
         if self.kind == "image":
             return IMAGE_FORMATS[self.image_format]
+        if self.kind == "document":
+            return ".pdf"
         return ".mp4" if self.kind == "video" else ".wav"
 
 
@@ -97,6 +100,13 @@ def sha256_file(path: Path) -> str:
 
 def probe(path: Path, max_image_pixels: int | None = None) -> MediaInfo:
     """What ``path`` contains, from its content rather than its extension."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(16)
+        if head.lstrip()[:5].startswith(b"%PDF-"):
+            return MediaInfo("document")
+    except OSError:
+        pass
     try:
         with Image.open(path) as img:
             if img.format in IMAGE_FORMATS and not getattr(img, "is_animated", False):
@@ -169,6 +179,8 @@ def applicable(name: str, family: str, info: MediaInfo) -> str | None:
     kind, sound = info.kind, info.kind == "audio" or info.has_audio
     if family in {"image", "localization"}:
         ok = kind == "image"
+    elif family == "document":
+        ok = kind == "document"
     elif family == "video" or name in VIDEO_PHYSICS:
         ok = kind == "video"
     elif family == "audio" or name in AUDIO_PHYSICS or name in AUDIO_IDENTITY:
@@ -176,13 +188,13 @@ def applicable(name: str, family: str, info: MediaInfo) -> str | None:
     elif family == "audiovisual":
         ok = kind == "video" and info.has_audio
     elif name == "physdf":
-        ok = kind != "image"
+        ok = kind in {"video", "audio"}
     elif name == "watermark-image":
         ok = kind in {"image", "video"}
     elif name == "watermark-audio":
         ok = sound
-    elif family == "provenance":  # c2pa, metadata: any media
-        ok = True
+    elif family == "provenance":  # c2pa, metadata: media files (c2pa also supports PDF)
+        ok = kind != "document" or name == "c2pa"
     elif name == "id-motion":
         ok = kind == "video"
     elif family == "identity":

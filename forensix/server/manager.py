@@ -375,16 +375,16 @@ class ModelManager:
             with entry.stats_lock:
                 entry.cache_hits += 1
             return cached, True
-        # Reuse request-scoped decoded image/audio arrays when available so multi-model requests decode once
-        model_input = path
-        if media_ctx is not None:
-            if entry.family in {"image", "localization"} and media_ctx.info.kind == "image":
-                model_input = media_ctx.image_rgb()
-            elif entry.family == "audio":
-                model_input = media_ctx.audio_16k()
         start = time.perf_counter()
         failed = False
         try:
+            # Reuse request-scoped decoded image/audio arrays when available so multi-model requests decode once
+            model_input = path
+            if media_ctx is not None:
+                if entry.family in {"image", "localization"} and media_ctx.info.kind == "image":
+                    model_input = media_ctx.image_rgb()
+                elif entry.family == "audio":
+                    model_input = media_ctx.audio_16k()
             if entry.batcher is not None:
                 pred = entry.batcher.submit(model_input).result()
             elif entry.family == "identity":

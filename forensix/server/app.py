@@ -17,17 +17,19 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import numpy as np
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 import forensix
+from forensix.dossier import build_dossier, dossier_to_html, dossier_to_markdown
 from forensix.policy import evaluate_policy, get_policy, list_policies
+from forensix.provenance.soft_binding import SoftBindingStore
 from forensix.server.audit import AuditLogger
 from forensix.server.auth import Actor, Authenticator
 from forensix.server.calibration import Jobs
@@ -43,6 +45,8 @@ from forensix.server.ingest import (
 )
 from forensix.server.manager import LATENCY_BUCKETS, NEEDS_WEIGHTS, ModelManager
 from forensix.server.media import MediaContext, MediaInfo, applicable, bound_video, probe, sha256_file
+from forensix.server.review import ReviewQueue
+from forensix.server.streaming import AudioStreamSession, VideoStreamSession
 from forensix.server.telemetry import Telemetry
 from forensix.server.tracing import start_span
 
@@ -127,6 +131,20 @@ class DetectAsyncRequest(DetectUrlRequest):
     webhook_secret: str | None = Field(None, description="Optional HMAC-SHA256 signing secret for this delivery")
 
 
+class ReviewCreateRequest(BaseModel):
+    filename: str | None = None
+    sha256: str | None = None
+    media_kind: str | None = None
+    results: dict = Field(default_factory=dict)
+    verdict: dict | None = None
+
+
+class ReviewResolveRequest(BaseModel):
+    label: Literal["real", "fake"]
+    notes: str | None = None
+    reviewer: str | None = None
+
+
 def to_jsonable(x):
     """Numpy values, tuples and non-string keys made JSON-safe; NaN and inf become null."""
     if isinstance(x, dict):
@@ -154,6 +172,8 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         allow_private_urls=config.allow_private_urls,
         default_webhook_secret=config.webhook_secret,
     )
+    reviews = ReviewQueue(manager.store.root / "reviews.db")
+    soft_bindings = SoftBindingStore(manager.store.root / "soft_bindings.db")
     telemetry = Telemetry()
     authenticator = Authenticator(config.api_key, config.admin_key, config.api_keys)
     audit = AuditLogger(config.audit_log_path)
@@ -176,6 +196,8 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         yield
         telemetry.stop()
         detect_jobs.shutdown()
+        reviews.close()
+        soft_bindings.close()
 
     app = FastAPI(title="ForensiX", version=_version(), lifespan=lifespan,
                   description="ForensiX: detect deepfakes and AI-generated images, video and voices, verify provenance, "
@@ -185,6 +207,8 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     app.state.config = config
     app.state.audit = audit
     app.state.detect_jobs = detect_jobs
+    app.state.reviews = reviews
+    app.state.soft_bindings = soft_bindings
 
     @app.middleware("http")
     async def request_id_middleware(request: Request, call_next):
@@ -530,7 +554,14 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             "seconds": elapsed,
         }
         if policy:
-            payload["verdict"] = evaluate_policy(results_map, policy)
+            verdict = evaluate_policy(results_map, policy)
+            payload["verdict"] = verdict
+            if config.auto_enqueue_review and verdict.get("verdict") in ("uncertain", "conflict"):
+                rev = reviews.enqueue(
+                    filename=upload.filename, sha256=ctx.sha256, media_kind=ctx.info.kind,
+                    results=results_map, verdict=verdict, tenant=actor.tenant if actor else None,
+                )
+                payload["review_id"] = rev["id"]
         return payload
 
     def parse_models(models: str | list[str] | None) -> list[str] | None:
@@ -713,6 +744,253 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         if actor.tenant and not actor.has_scope("admin") and job.get("tenant") != actor.tenant:
             raise HTTPException(404, f"Unknown detection job {job_id!r}")
         return to_jsonable(job)
+
+    # -- forensic dossiers -------------------------------------------------------
+
+    @app.post("/v1/dossier", tags=["forensics"])
+    async def create_dossier(
+        request: Request,
+        file: UploadFile = File(..., description="Media or PDF document to examine"),
+        models: str | None = Form(None),
+        identity: str | None = Form(None),
+        policy: str | None = Form("default"),
+        case_id: str | None = Form(None),
+        analyst: str | None = Form(None),
+        notes: str | None = Form(None),
+        format: Literal["jsonld", "html", "markdown"] = Form("jsonld"),
+        actor: Actor = Depends(detector_actor),
+    ):
+        """Run forensic analysis and export a tamper-evident dossier (JSON-LD, print-ready HTML, or Markdown)."""
+        names = parse_models(models)
+        pol = resolve_policy(policy) or "default"
+        async with admit_detection():
+            with tempfile.TemporaryDirectory(dir=config.tmp_dir) as tmp:
+                ctx, bounded = await prepare(file, Path(tmp))
+                run_names = names or config.default_models.get(ctx.info.modality, [])
+                results = await asyncio.gather(*(run_model(n, ctx, identity, True, True) for n in run_names))
+                results_map = dict(zip(run_names, results))
+                dossier = await run_in_threadpool(
+                    build_dossier,
+                    results=results_map,
+                    media_path=ctx.original,
+                    filename=file.filename,
+                    sha256=ctx.sha256,
+                    media_info={"kind": ctx.info.kind, "has_audio": ctx.info.has_audio,
+                                "duration_s": ctx.info.duration_s, "bounded": bounded},
+                    policy=pol,
+                    case_id=case_id,
+                    analyst=analyst or actor.id,
+                    notes=notes,
+                    signing_secret=config.dossier_signing_key,
+                )
+        audit.record(action="dossier.create", actor=actor.id, tenant=actor.tenant, request_id=req_id(request),
+                     resource=file.filename, sha256=ctx.sha256, dossier_id=dossier["dossier_id"], format=format)
+        if format == "html":
+            return HTMLResponse(dossier_to_html(dossier))
+        if format == "markdown":
+            return PlainTextResponse(dossier_to_markdown(dossier), media_type="text/markdown")
+        return JSONResponse(to_jsonable(dossier), media_type="application/ld+json")
+
+    # -- perceptual-hash / C2PA soft bindings ------------------------------------
+
+    @app.post("/v1/bindings", tags=["provenance"], status_code=201)
+    async def register_soft_binding(
+        request: Request,
+        file: UploadFile = File(...),
+        label: str | None = Form(None),
+        source: str | None = Form(None),
+        c2pa_manifest: str | None = Form(None, description="Optional JSON C2PA manifest to attach"),
+        actor: Actor = Depends(shared_writer),
+    ):
+        """Register an asset's perceptual hash (+ optional C2PA manifest) for stripped-metadata recovery."""
+        parsed_c2pa = None
+        if c2pa_manifest:
+            try:
+                parsed_c2pa = json.loads(c2pa_manifest)
+            except ValueError as e:
+                raise HTTPException(422, f"Invalid c2pa_manifest JSON: {e}") from None
+        with tempfile.TemporaryDirectory(dir=config.tmp_dir) as tmp:
+            ctx, _ = await prepare(file, Path(tmp))
+            try:
+                record = await run_in_threadpool(
+                    soft_bindings.register_file, ctx.original, label=label,
+                    source=source or file.filename, c2pa_manifest=parsed_c2pa,
+                )
+            except ValueError as e:
+                raise HTTPException(415, str(e)) from None
+        audit.record(action="binding.register", actor=actor.id, tenant=actor.tenant, request_id=req_id(request),
+                     resource=file.filename, sha256=ctx.sha256, phash=record["phash"])
+        return record
+
+    @app.post("/v1/bindings/lookup", tags=["provenance"])
+    async def lookup_soft_binding(
+        file: UploadFile = File(...),
+        max_distance: int = Form(10, ge=0, le=32),
+        limit: int = Form(5, ge=1, le=50),
+        actor: Actor = Depends(detector_actor),
+    ):
+        """Look up exact SHA-256 or near-duplicate perceptual-hash matches (recovers stripped C2PA credentials)."""
+        with tempfile.TemporaryDirectory(dir=config.tmp_dir) as tmp:
+            ctx, _ = await prepare(file, Path(tmp))
+            try:
+                return await run_in_threadpool(
+                    soft_bindings.lookup_file, ctx.original, max_distance=max_distance, limit=limit
+                )
+            except ValueError as e:
+                raise HTTPException(415, str(e)) from None
+
+    # -- HITL analyst review queue -----------------------------------------------
+
+    @app.get("/v1/reviews", tags=["reviews"])
+    async def list_reviews(status: str | None = Query(None), limit: int = Query(100, ge=1, le=1000),
+                           actor: Actor = Depends(user)):
+        tenant = None if actor.has_scope("admin") else actor.tenant
+        return {"reviews": to_jsonable(reviews.list(status=status, tenant=tenant, limit=limit))}
+
+    @app.get("/v1/reviews/export", tags=["reviews"])
+    async def export_reviews(format: Literal["csv", "json"] = Query("csv"), actor: Actor = Depends(user)):
+        """Export resolved human-review labels as a ForensiX manifest for recalibration or fine-tuning."""
+        tenant = None if actor.has_scope("admin") else actor.tenant
+        if format == "csv":
+            return PlainTextResponse(reviews.export_manifest_csv(tenant=tenant), media_type="text/csv")
+        return {"reviews": to_jsonable(reviews.list(status="resolved", tenant=tenant, limit=1000))}
+
+    @app.post("/v1/reviews", tags=["reviews"], status_code=201)
+    async def create_review(req: ReviewCreateRequest, request: Request, actor: Actor = Depends(detector_actor)):
+        rev = reviews.enqueue(
+            filename=req.filename, sha256=req.sha256, media_kind=req.media_kind,
+            results=req.results, verdict=req.verdict, tenant=actor.tenant,
+        )
+        audit.record(action="review.enqueue", actor=actor.id, tenant=actor.tenant,
+                     request_id=req_id(request), resource=rev["id"], sha256=req.sha256)
+        return to_jsonable(rev)
+
+    @app.get("/v1/reviews/{review_id}", tags=["reviews"])
+    async def get_review(review_id: str, actor: Actor = Depends(user)):
+        rev = reviews.get(review_id)
+        if rev is None or (actor.tenant and not actor.has_scope("admin") and rev.get("tenant") != actor.tenant):
+            raise HTTPException(404, f"Unknown review {review_id!r}")
+        return to_jsonable(rev)
+
+    @app.post("/v1/reviews/{review_id}/resolve", tags=["reviews"])
+    async def resolve_review(review_id: str, req: ReviewResolveRequest, request: Request,
+                             actor: Actor = Depends(shared_writer)):
+        rev = reviews.resolve(review_id, label=req.label, reviewer=req.reviewer or actor.id, notes=req.notes)
+        if rev is None:
+            raise HTTPException(404, f"Unknown review {review_id!r}")
+        audit.record(action="review.resolve", actor=actor.id, tenant=actor.tenant,
+                     request_id=req_id(request), resource=review_id, label=req.label)
+        return to_jsonable(rev)
+
+    # -- real-time WebSocket streaming -------------------------------------------
+
+    def _ws_authenticate(ws: WebSocket, scope: str = "detect") -> Actor:
+        if not authenticator.enabled:
+            return authenticator.require(ws, scope)  # type: ignore[arg-type]
+        # Allow ?api_key=... for browser WebSocket clients that cannot set custom headers
+        qp_key = ws.query_params.get("api_key")
+        if qp_key and not ws.headers.get("x-api-key") and not ws.headers.get("authorization"):
+            class _FakeReq:
+                headers = {"x-api-key": qp_key}
+            return authenticator.require(_FakeReq(), scope)  # type: ignore[arg-type]
+        return authenticator.require(ws, scope)  # type: ignore[arg-type]
+
+    @app.websocket("/v1/stream/audio")
+    async def stream_audio(
+        ws: WebSocket,
+        models: str | None = Query(None),
+        sample_rate: int = Query(16000, ge=8000, le=48000),
+        encoding: str = Query("pcm_s16le"),
+        window_s: float = Query(2.0, gt=0.2, le=30.0),
+        hop_s: float = Query(0.5, gt=0.1, le=10.0),
+        min_window_s: float = Query(1.0, gt=0.1, le=30.0),
+        policy: str | None = Query(None),
+    ):
+        """Real-time sliding-window audio deepfake scoring over WebSocket (binary PCM chunks)."""
+        try:
+            actor = _ws_authenticate(ws, "detect")
+            chosen = parse_models(models) or [m for m in config.default_models.get("audio", [])
+                                              if manager.family(m) == "audio"]
+            pol = resolve_policy(policy)
+            session = AudioStreamSession(
+                manager, chosen, sample_rate=sample_rate, encoding=encoding,
+                window_s=window_s, hop_s=hop_s, min_window_s=min_window_s, policy=pol,
+            )
+        except (HTTPException, ValueError) as e:
+            await ws.close(code=1008, reason=str(getattr(e, "detail", e))[:120])
+            return
+        await ws.accept()
+        await ws.send_json({"event": "ready", "models": chosen, "sample_rate": sample_rate, "encoding": encoding})
+        try:
+            while True:
+                msg = await ws.receive()
+                if msg["type"] == "websocket.disconnect":
+                    break
+                if msg.get("bytes") is not None:
+                    events = await run_in_threadpool(session.push, msg["bytes"])
+                    for ev in events:
+                        await ws.send_json(to_jsonable(ev))
+                elif msg.get("text") is not None:
+                    cmd = json.loads(msg["text"])
+                    ctype = cmd.get("type")
+                    if ctype == "flush":
+                        if (ev := await run_in_threadpool(session.flush)) is not None:
+                            await ws.send_json(to_jsonable(ev))
+                    elif ctype == "reset":
+                        session.reset()
+                        await ws.send_json({"event": "reset"})
+                    elif ctype == "close":
+                        break
+        except WebSocketDisconnect:
+            pass
+        finally:
+            audit.record(action="stream.audio", actor=actor.id, tenant=actor.tenant, models=chosen)
+
+    @app.websocket("/v1/stream/video")
+    async def stream_video(
+        ws: WebSocket,
+        models: str | None = Query(None),
+        sample_every: int = Query(1, ge=1, le=60),
+        policy: str | None = Query(None),
+    ):
+        """Real-time video frame deepfake scoring over WebSocket (binary JPEG/PNG frames)."""
+        try:
+            actor = _ws_authenticate(ws, "detect")
+            chosen = parse_models(models) or [m for m in config.default_models.get("image", [])
+                                              if manager.family(m) in {"image", "localization"}]
+            pol = resolve_policy(policy)
+            session = VideoStreamSession(
+                manager, chosen, sample_every=sample_every, policy=pol, max_image_pixels=config.max_image_pixels,
+            )
+        except (HTTPException, ValueError) as e:
+            await ws.close(code=1008, reason=str(getattr(e, "detail", e))[:120])
+            return
+        await ws.accept()
+        await ws.send_json({"event": "ready", "models": chosen, "sample_every": sample_every})
+        try:
+            while True:
+                msg = await ws.receive()
+                if msg["type"] == "websocket.disconnect":
+                    break
+                if msg.get("bytes") is not None:
+                    try:
+                        ev = await run_in_threadpool(session.push_frame, msg["bytes"])
+                    except Exception as e:
+                        await ws.send_json({"event": "error", "error": str(e)[:300]})
+                        continue
+                    if ev is not None:
+                        await ws.send_json(to_jsonable(ev))
+                elif msg.get("text") is not None:
+                    cmd = json.loads(msg["text"])
+                    if cmd.get("type") == "reset":
+                        session.reset()
+                        await ws.send_json({"event": "reset"})
+                    elif cmd.get("type") == "close":
+                        break
+        except WebSocketDisconnect:
+            pass
+        finally:
+            audit.record(action="stream.video", actor=actor.id, tenant=actor.tenant, models=chosen)
 
     # -- identities --------------------------------------------------------------
 

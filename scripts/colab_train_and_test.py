@@ -468,10 +468,7 @@ def train_and_evaluate(
 
     # 3. id-motion
     if "id-motion" in models:
-        from forensix.identity.motion.train import evaluate as eval_id_motion
-        from forensix.identity.motion.train import load_clip as load_id_clip
-        from forensix.identity.motion.train import save as save_id_motion
-        from forensix.identity.motion.train import train as train_id_motion
+        from forensix.identity.motion import train as IDM
 
         id_cache = cache_dir / "idmotion_cache"
         ckpt = out_dir / "id_motion.safetensors"
@@ -479,7 +476,7 @@ def train_and_evaluate(
         if index_file.exists():
             index = json.loads(index_file.read_text())
             clips = [
-                load_id_clip(id_cache / n, meta.get("person", "spk"), meta.get("video", n))
+                IDM.load_clip(id_cache / n, meta.get("person", "spk"), meta.get("video", n))
                 for n, meta in index.items()
                 if (id_cache / n).exists()
             ]
@@ -490,58 +487,66 @@ def train_and_evaluate(
             held_clips = [c for c in clips if c.person not in train_people] or fit_clips
 
             if run_train and len(fit_clips) >= 2:
-                model, _ = train_id_motion(fit_clips, steps=min(steps, 2000), batch=min(16, len(fit_clips)),
-                                           device=device, seed=42)
-                eer, thresh = eval_id_motion(model, held_clips, device=device)
-                save_id_motion(ckpt, model, eer_threshold=thresh)
+                n_people = max(2, len({c.person for c in fit_clips}))
+                enc = IDM.train(
+                    fit_clips,
+                    steps=min(steps, 2000),
+                    people_per_batch=min(16, n_people),
+                    device=device,
+                    seed=42,
+                )
+                rep = IDM.evaluate(enc, held_clips, device=device)
+                enc.cpu()
+                IDM.save(ckpt, enc, float(rep["threshold"]), {"n_train_clips": len(fit_clips), "heldout": rep})
                 checkpoints["id-motion"] = ckpt
-                print(f"[Train: id-motion] Held-out EER: {eer:.4f} -> {ckpt}")
+                print(f"[Train: id-motion] Held-out EER: {rep['eer']:.4f} AUC: {rep['auc']:.4f} -> {ckpt}")
             if run_test and ckpt.exists() and len(held_clips) >= 2:
-                det = forensix.load("id-motion", weights_path=str(ckpt), device=device)
+                enc, _, _ = IDM.load(ckpt, device=device)
                 t0 = time.perf_counter()
-                eer, _ = eval_id_motion(det.model, held_clips, device=device)
+                rep = IDM.evaluate(enc, held_clips, device=device)
                 lat_ms = (time.perf_counter() - t0) * 1000.0 / max(1, len(held_clips))
                 results["id-motion"] = {
                     "modality": "Video (Motion)",
-                    "params": sum(p.numel() for p in det.model.parameters()),
-                    "auc": None,
-                    "eer": round(float(eer), 4),
-                    "accuracy": round((1.0 - float(eer)) * 100.0, 2),
+                    "params": sum(p.numel() for p in enc.parameters()),
+                    "auc": round(float(rep["auc"]), 4),
+                    "eer": round(float(rep["eer"]), 4),
+                    "accuracy": round((1.0 - float(rep["eer"])) * 100.0, 2),
                     "latency_ms": round(lat_ms, 2),
                     "n_eval": len(held_clips),
                 }
 
     # 4. avcons
     if "avcons" in models:
-        from forensix.audiovisual.avcons.train import evaluate as eval_avcons
-        from forensix.audiovisual.avcons.train import load_clip as load_av_clip
-        from forensix.audiovisual.avcons.train import save as save_avcons
-        from forensix.audiovisual.avcons.train import train as train_avcons
+        from forensix.audiovisual.avcons import train as AVC
 
         av_cache = cache_dir / "avcons_cache"
         ckpt = out_dir / "avcons.safetensors"
         index_file = av_cache / "index.json"
         if index_file.exists():
             index = json.loads(index_file.read_text())
-            clips = [load_av_clip(av_cache / n, meta.get("group", "spk")) for n, meta in index.items() if (av_cache / n).exists()]
+            clips = [AVC.load_clip(av_cache / n, meta.get("group", "spk")) for n, meta in index.items() if (av_cache / n).exists()]
             split = max(1, int(len(clips) * 0.7))
             fit_clips, held_clips = clips[:split], clips[split:] or clips[:split]
             if run_train and len(fit_clips) >= 2:
-                model, _ = train_avcons(fit_clips, steps=min(steps, 1500), batch=min(16, len(fit_clips)),
-                                        device=device, seed=42)
-                save_avcons(ckpt, model)
+                model, history = AVC.train(
+                    fit_clips, steps=min(steps, 1500), batch=min(16, len(fit_clips)),
+                    device=device, seed=42,
+                )
+                model.cpu()
+                AVC.save(ckpt, model, {"n_train_clips": len(fit_clips), "steps": min(steps, 1500),
+                                       "final_loss": float(history[-1]) if history else None})
                 checkpoints["avcons"] = ckpt
                 print(f"[Train: avcons] Saved -> {ckpt}")
             if run_test and ckpt.exists() and len(held_clips) >= 2:
-                det = forensix.load("avcons", weights_path=str(ckpt), device=device)
+                model, _ = AVC.load(ckpt, device=device)
                 t0 = time.perf_counter()
-                eval_res = eval_avcons(det.model, held_clips, device=device)
+                eval_res = AVC.evaluate(model, held_clips, device=device)
                 lat_ms = (time.perf_counter() - t0) * 1000.0 / max(1, len(held_clips))
                 aucs = [v["auc"] for v in eval_res.values() if isinstance(v, dict) and "auc" in v]
                 mean_auc = round(float(np.mean(aucs)), 4) if aucs else None
                 results["avcons"] = {
                     "modality": "Audio-Visual (Sync)",
-                    "params": sum(p.numel() for p in det.model.parameters()),
+                    "params": sum(p.numel() for p in model.parameters()),
                     "auc": mean_auc,
                     "eer": None,
                     "accuracy": None,
@@ -551,38 +556,38 @@ def train_and_evaluate(
 
     # 5. avid
     if "avid" in models:
-        from forensix.audiovisual.avid.train import evaluate as eval_avid
-        from forensix.audiovisual.avid.train import load_clip as load_avid_clip
-        from forensix.audiovisual.avid.train import save as save_avid
-        from forensix.audiovisual.avid.train import train_heads, train_scorer
+        from forensix.audiovisual.avid import train as AVD
 
         avid_cache = cache_dir / "avid_cache"
         ckpt = out_dir / "avid.safetensors"
         index_file = avid_cache / "index.json"
         if index_file.exists():
             index = json.loads(index_file.read_text())
-            clips = [load_avid_clip(avid_cache / n, meta.get("group", "spk")) for n, meta in index.items() if (avid_cache / n).exists()]
+            clips = [AVD.load_clip(avid_cache / n, meta.get("group", "spk")) for n, meta in index.items() if (avid_cache / n).exists()]
             mid = max(1, len(clips) // 2)
             fit_clips, held_clips = clips[:mid], clips[mid:] or clips[:mid]
             if run_train and len(fit_clips) >= 2:
-                heads, _ = train_heads(fit_clips, steps=min(steps, 1000), batch=min(8, len(fit_clips)), device=device)
-                scorer, _ = train_scorer(heads, held_clips, steps=min(steps, 500), device=device)
-                metrics = eval_avid(heads, scorer, held_clips, device=device)
-                save_avid(ckpt, heads, scorer, metrics)
+                heads = AVD.train_heads(fit_clips, steps=min(steps, 1000), batch=min(8, len(fit_clips)), device=device)
+                scorer = AVD.fit_scorer(heads, held_clips, device=device, steps=min(steps, 500))
+                rep = AVD.evaluate(heads, scorer, held_clips, device=device)
+                heads.cpu()
+                scorer.cpu()
+                AVD.save(ckpt, heads, scorer, {"n_train_clips": len(fit_clips), "report": rep})
                 checkpoints["avid"] = ckpt
                 print(f"[Train: avid] Saved -> {ckpt}")
             if run_test and ckpt.exists() and len(held_clips) >= 2:
-                det = forensix.load("avid", weights_path=str(ckpt), device=device)
+                heads, scorer, _ = AVD.load(ckpt, device=device)
                 t0 = time.perf_counter()
-                eval_res = eval_avid(det.heads, det.scorer, held_clips, device=device)
+                eval_res = AVD.evaluate(heads, scorer, held_clips, device=device)
                 lat_ms = (time.perf_counter() - t0) * 1000.0 / max(1, len(held_clips))
-                aucs = [v for k, v in eval_res.items() if k.endswith("_auc") and isinstance(v, (int, float))]
+                aucs = [v["auc"] for v in eval_res.values() if isinstance(v, dict) and "auc" in v]
+                match_acc = eval_res.get("matching_1_of_2")
                 results["avid"] = {
                     "modality": "Audio-Visual (ID)",
-                    "params": sum(p.numel() for p in det.heads.parameters()),
+                    "params": sum(p.numel() for p in heads.parameters()) + sum(p.numel() for p in scorer.parameters()),
                     "auc": round(float(np.mean(aucs)), 4) if aucs else None,
                     "eer": None,
-                    "accuracy": round(float(eval_res["match_acc"]) * 100.0, 2) if "match_acc" in eval_res else None,
+                    "accuracy": round(float(match_acc) * 100.0, 2) if isinstance(match_acc, (int, float)) else None,
                     "latency_ms": round(lat_ms, 2),
                     "details": eval_res,
                 }
@@ -610,13 +615,13 @@ def train_and_evaluate(
                 checkpoints["physdf"] = ckpt
                 print(f"[Train: physdf] Saved -> {ckpt}")
             if run_test and ckpt.exists() and held_seqs:
-                det = forensix.load("physdf", weights_path=str(ckpt), device=device)
+                model, norm, _, _ = G.load(ckpt, device=device)
                 t0 = time.perf_counter()
-                cal = G.calibrate(det.model, det.norm, held_seqs, device)
+                cal = G.calibrate(model, norm, held_seqs, device)
                 lat_ms = (time.perf_counter() - t0) * 1000.0 / max(1, len(held_seqs))
                 results["physdf"] = {
                     "modality": "Physics Graph Prior",
-                    "params": sum(p.numel() for p in det.model.parameters()),
+                    "params": sum(p.numel() for p in model.parameters()),
                     "auc": None,
                     "eer": None,
                     "accuracy": None,

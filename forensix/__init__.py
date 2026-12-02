@@ -10,7 +10,14 @@ Detect, verify provenance, fine-tune, calibrate and deploy. The Python API:
 
 from pathlib import Path
 
-from forensix import audio, audiovisual, identity, image, physics, provenance, specialized, video  # noqa: F401  (registers models)
+from forensix import audio, audiovisual, document, identity, image, physics, provenance, specialized, video  # noqa: F401  (registers models)
+from forensix.dossier import (
+    build_dossier,
+    dossier_to_html,
+    dossier_to_markdown,
+    sign_dossier,
+    verify_dossier,
+)
 from forensix.hub import cache_dir, fetch
 from forensix.policy import Policy, evaluate_policy, get_policy, list_policies
 from forensix.registry import ModelSpec, get_spec, list_models
@@ -21,7 +28,11 @@ person = specialized
 __all__ = [
     "ModelSpec",
     "Policy",
+    "build_dossier",
     "calibrate",
+    "document",
+    "dossier_to_html",
+    "dossier_to_markdown",
     "evaluate_policy",
     "finetune",
     "get_policy",
@@ -34,7 +45,9 @@ __all__ = [
     "load",
     "load_fusion",
     "person",
+    "sign_dossier",
     "specialized",
+    "verify_dossier",
 ]
 
 

@@ -44,6 +44,7 @@ jobs:
             tests/test_batch.py \
             tests/test_provenance.py \
             tests/test_phase3_forensics.py \
+            tests/test_phase4_platform.py \
             tests/test_eval_script.py \
             tests/test_eval_de2024.py \
             tests/test_image_eval_scripts.py

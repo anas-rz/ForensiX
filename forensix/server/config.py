@@ -12,6 +12,7 @@ DEFAULT_MODELS = {
     "video": ["dfdet-clip", "c2pa", "watermark-image", "metadata"],
     "video+audio": ["dfdet-clip", "nes2net-x-itw", "syncnet", "c2pa", "watermark-audio", "metadata"],
     "audio": ["nes2net-x-itw", "c2pa", "watermark-audio", "metadata"],
+    "document": ["doc-pdf"],
 }
 
 
@@ -75,6 +76,10 @@ class ServerConfig:
     audit_log_path: str | None = None
     # default HMAC-SHA256 signing secret for async detection webhooks (overridable per request)
     webhook_secret: str | None = None
+    # optional HMAC-SHA256 signing secret for cryptographic forensic dossiers (POST /v1/dossier)
+    dossier_signing_key: str | None = None
+    # automatically enqueue uncertain / conflict policy verdicts into the HITL review queue
+    auto_enqueue_review: bool = False
     # allow fetching/delivering to private/loopback IPs (keep False in production to prevent SSRF)
     allow_private_urls: bool = False
     url_fetch_timeout_s: float = 60.0
