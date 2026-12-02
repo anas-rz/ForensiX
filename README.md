@@ -2,7 +2,7 @@
 
 **Stop deepfakes, voice clones, face swaps, and forged KYC documents in 60 seconds — with court-ready proof, zero chance-based guesses, zero data leaving your servers, and $0 license fees.**
 
-[![Open In Colab](https://colab.research.google.com/github/anas-rz/ForensiX/blob/main/notebooks/ForensiX_Get_Started.ipynb)](https://colab.research.google.com/github/anas-rz/ForensiX/blob/main/notebooks/ForensiX_Get_Started.ipynb) [![Documentation](https://img.shields.io/badge/docs-anas--rz.github.io%2FForensiX-blue)](https://anas-rz.github.io/ForensiX/) [![License: MIT](https://img.shields.io/badge/framework-MIT%20%28commercially%20clean%20weights%29-green)](LICENSE) [![Models: 41](https://img.shields.io/badge/models-41%20across%2010%20families-indigo)](LEADERBOARD.md)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/anas-rz/ForensiX/blob/main/notebooks/ForensiX_Get_Started.ipynb) [![Documentation](https://img.shields.io/badge/docs-anas--rz.github.io%2FForensiX-blue)](https://anas-rz.github.io/ForensiX/) [![License: MIT](https://img.shields.io/badge/framework-MIT%20%28commercially%20clean%20weights%29-green)](LICENSE) [![Models: 41](https://img.shields.io/badge/models-41%20across%2010%20families-indigo)](LEADERBOARD.md)
 
 > **One suspicious voice note can authorize a fraudulent wire transfer. One face-swapped selfie can bypass KYC. One false accusation can destroy an innocent person's reputation.**
 >
