@@ -1,6 +1,7 @@
-/* ForensiX Interactive Landing Experience (vanilla JS, zero dependencies) */
+/* ForensiX Interactive Experience (vanilla JS, zero dependencies) */
 (function () {
   function initAll() {
+    initScrollReveal();
     initSimulator();
     initCalculator();
     initModelExplorer();
@@ -12,27 +13,48 @@
     if (!navigator.clipboard) return;
     navigator.clipboard.writeText(text).then(function () {
       var prev = btn.textContent;
-      btn.textContent = "Copied!";
+      btn.textContent = "Copied";
       setTimeout(function () { btn.textContent = prev; }, 1400);
     });
   }
 
   /* -------------------------------------------------------------
-   * 1. Live 3-Tier Policy & Zero-Chance Verdict Simulator
+   * 0. Subtle Choreographed Scroll Reveal
+   * ----------------------------------------------------------- */
+  function initScrollReveal() {
+    var els = document.querySelectorAll(".fx-reveal");
+    if (!els.length) return;
+    if (!("IntersectionObserver" in window)) {
+      els.forEach(function (el) { el.classList.add("is-visible"); });
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: "0px 0px -30px 0px" });
+    els.forEach(function (el) { io.observe(el); });
+  }
+
+  /* -------------------------------------------------------------
+   * 1. Live 3-Tier Policy & Zero-Chance Verdict Inspector
    * ----------------------------------------------------------- */
   var SCENARIOS = [
     {
       id: "c2pa-tamper",
-      title: "Tampered News Photo (C2PA)",
-      tag: "Tier 1 · Provenance",
-      desc: "Authentic camera photo edited after ES256 signing — pixels modified.",
+      title: "Tampered News Photo",
+      tag: "Tier 1 · C2PA",
+      desc: "Authentic camera capture modified after ES256 cryptographic signing.",
       signals: [
         { tier: "Tier 1 · c2pa", val: "TAMPERED (dataHash.mismatch)", tone: "fake" },
         { tier: "Tier 2 · commfor", val: "0.31 (clean pixels)", tone: "real" },
-        { tier: "Tier 3 · img-localize", val: "Heatmap hotspot 0.94", tone: "fake" }
+        { tier: "Tier 3 · img-localize", val: "Splice hotspot 0.94", tone: "fake" }
       ],
       byPolicy: {
-        default: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "Cryptographic C2PA signature broken after signing (assertion.dataHash.mismatch). Tier 1 proof overrides low neural score." },
+        default: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "Cryptographic C2PA signature failed after signing (assertion.dataHash.mismatch). Tier 1 proof overrides low neural score." },
         kyc_strict: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "Zero tolerance for C2PA post-signing tampering under kyc_strict." },
         newsroom_verify: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "Editorial verification halted: signed C2PA asset was altered post-capture; export signed dossier." },
         trust_and_safety: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "Tampered credentials blocked immediately under trust_and_safety." },
@@ -43,54 +65,54 @@
     {
       id: "ceo-voice",
       title: "CEO Wire-Transfer Voice Clone",
-      tag: "Tier 2 + 3 · Voice + Physics",
-      desc: "6-second synthetic voice note asking finance to rush an invoice payment.",
+      tag: "Tier 2 + 3 · Voice",
+      desc: "6-second synthetic voice note requesting an urgent vendor transfer.",
       signals: [
         { tier: "Tier 2 · nes2net-x-itw", val: "0.97 fake_prob (conformal: {fake})", tone: "fake" },
         { tier: "Tier 2 · person-anomaly", val: "sim 0.19 < 0.25 (MISMATCH)", tone: "fake" },
-        { tier: "Tier 3 · phys-voice", val: "0.994 Stouffer Z (too clean HNR + breathless)", tone: "fake" }
+        { tier: "Tier 3 · phys-voice", val: "0.994 Stouffer Z (clean HNR + breathless)", tone: "fake" }
       ],
       byPolicy: {
-        default: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Detector + Identity", reason: "nes2net-x-itw flagged spoof (0.97), corroborated by person-anomaly identity mismatch and phys-voice Stouffer Z anomaly (0.994)." },
-        kyc_strict: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Identity", reason: "Strict identity verification failed (sim 0.19) + neural & physics corroboration." },
-        newsroom_verify: { action: "FLAG", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Detector", reason: "Editorial policy flags synthetic voice with full acoustic & physical evidence trail." },
+        default: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Detector + Identity", reason: "nes2net-x-itw flagged spoof (0.97), corroborated by person-anomaly mismatch and phys-voice Stouffer Z (0.994)." },
+        kyc_strict: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Identity", reason: "Strict identity verification failed (sim 0.19) with neural and physical corroboration." },
+        newsroom_verify: { action: "FLAG", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Detector", reason: "Editorial policy flags synthetic voice with full acoustic and physical evidence trail." },
         trust_and_safety: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Detector", reason: "High-confidence undeclared voice clone exceeds 0.85 threshold." },
-        contact_center_fraud: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Identity", reason: "Voice fraud defense blocked caller immediately & triggered step-up verification." }
+        contact_center_fraud: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Identity", reason: "Voice fraud defense blocked caller immediately and triggered step-up verification." }
       },
       cmd: 'python -m forensix call.wav --models nes2net-x-itw,phys-voice --policy {POLICY}'
     },
     {
       id: "borderline-whatsapp",
-      title: "Heavily Compressed WhatsApp Clip",
-      tag: "Honest Abstention · 'unsure'",
-      desc: "Low-bitrate forwarded video — borderline identity score + uncalibrated lighting physics.",
+      title: "Compressed WhatsApp Forward",
+      tag: "Honest 'unsure'",
+      desc: "Low-bitrate forwarded video — borderline identity score and uncalibrated lighting.",
       signals: [
-        { tier: "Tier 2 · person-anomaly", val: "sim 0.44 → verdict='unsure' (uncertain band)", tone: "unsure" },
-        { tier: "Tier 2 · gend-pe (conformal)", val: "prediction_set={'real', 'fake'} → uncertain", tone: "unsure" },
-        { tier: "Tier 3 · phys-lighting", val: "provisional → verdict='unsure' (never guesses)", tone: "unsure" }
+        { tier: "Tier 2 · person-anomaly", val: "sim 0.44 → verdict='unsure'", tone: "unsure" },
+        { tier: "Tier 2 · gend-pe", val: "conformal set={'real', 'fake'}", tone: "unsure" },
+        { tier: "Tier 3 · phys-lighting", val: "provisional → verdict='unsure'", tone: "unsure" }
       ],
       byPolicy: {
-        default: { action: "ESCALATE_HUMAN", verdict: "unsure", conf: "LOW", tier: "Honest Abstention", reason: "ForensiX refuses to guess: person-anomaly is in the uncertain band [0.363, 0.560], conformal set covers both classes, and uncalibrated physics abstains. Routed to HITL review queue." },
+        default: { action: "ESCALATE_HUMAN", verdict: "unsure", conf: "LOW", tier: "Honest Abstention", reason: "ForensiX refuses to guess: person-anomaly falls in the uncertain band [0.363, 0.560], the conformal set covers both classes, and uncalibrated physics abstains. Routed to human review." },
         kyc_strict: { action: "ESCALATE_HUMAN", verdict: "unsure", conf: "LOW", tier: "Honest Abstention", reason: "Uncertain identity & conformal coverage under kyc_strict → require live step-up verification." },
         newsroom_verify: { action: "ESCALATE_HUMAN", verdict: "unsure", conf: "LOW", tier: "Honest Abstention", reason: "Evidence is inconclusive after heavy recompression; routed to journalist verification queue." },
         trust_and_safety: { action: "FLAG", verdict: "unsure", conf: "LOW", tier: "Honest Abstention", reason: "Borderline signal flagged for moderator review instead of risking a false takedown." },
-        contact_center_fraud: { action: "ESCALATE_HUMAN", verdict: "unsure", conf: "LOW", tier: "Honest Abstention", reason: "Ambiguous speaker verification escalated to fraud specialist." }
+        contact_center_fraud: { action: "ESCALATE_HUMAN", verdict: "unsure", conf: "LOW", tier: "Honest Abstention", reason: "Ambiguous verification escalated to a fraud specialist." }
       },
       cmd: 'curl -F file=@forwarded.mp4 -F models=gend-pe,phys-lighting -F policy={POLICY} http://localhost:8000/v1/detect'
     },
     {
       id: "forged-pdf",
       title: "Forged KYC Bank Statement PDF",
-      tag: "Document · 0.4 ms CPU",
-      desc: "Balance edited in an online PDF editor and saved as an incremental revision.",
+      tag: "Document · 0.4 ms",
+      desc: "Account balance edited in a web PDF tool and saved as an incremental update.",
       signals: [
-        { tier: "Document · doc-pdf", val: "0.95 (2 %%EOF revisions + Helvetica overlay font)", tone: "fake" },
-        { tier: "Metadata · Info vs XMP", val: "Producer mismatch: ReportLab vs ILovePDF", tone: "fake" },
-        { tier: "Latency", val: "0.4 ms on CPU · zero C dependencies", tone: "real" }
+        { tier: "Document · doc-pdf", val: "0.95 (2 %%EOF revisions + overlay font)", tone: "fake" },
+        { tier: "Metadata · Info vs XMP", val: "ReportLab vs ILovePDF mismatch", tone: "fake" },
+        { tier: "Runtime", val: "0.4 ms CPU · zero C dependencies", tone: "real" }
       ],
       byPolicy: {
         default: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Document Forensics", reason: "doc-pdf detected incremental post-save edit, unembedded overlay font injection, and Info/XMP producer contradiction." },
-        kyc_strict: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Document Forensics", reason: "KYC statement failed structural integrity checks (3 independent forgery findings)." },
+        kyc_strict: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Document Forensics", reason: "KYC statement failed structural integrity checks across 3 independent forgery signals." },
         newsroom_verify: { action: "FLAG", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Document Forensics", reason: "Document shows post-creation structural editing; inspect findings list & export signed dossier." },
         trust_and_safety: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Document Forensics", reason: "High-confidence structural PDF forgery blocked." },
         contact_center_fraud: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 2 — Document Forensics", reason: "Forged supporting document blocked automatically." }
@@ -99,19 +121,19 @@
     },
     {
       id: "signed-ai",
-      title: "Honest C2PA AI-Generated Graphic",
-      tag: "EU AI Act Art. 50 · label_ai",
-      desc: "Creator responsibly signed the image with a C2PA trainedAlgorithmicMedia declaration.",
+      title: "Signed C2PA AI-Generated Graphic",
+      tag: "EU AI Act · label_ai",
+      desc: "Creator responsibly signed the graphic with trainedAlgorithmicMedia credentials.",
       signals: [
-        { tier: "Tier 1 · c2pa", val: "ai_generated (valid signed declaration)", tone: "unsure" },
+        { tier: "Tier 1 · c2pa", val: "ai_generated (valid declaration)", tone: "unsure" },
         { tier: "Tier 2 · commfor", val: "0.98 fake_prob", tone: "fake" },
-        { tier: "Tier 1 · soft-binding", val: "Perceptual hash registered (survives WhatsApp)", tone: "real" }
+        { tier: "Tier 1 · soft-binding", val: "Perceptual hash stored (survives re-encode)", tone: "real" }
       ],
       byPolicy: {
-        default: { action: "FLAG", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "Valid C2PA signed AI declaration honored under default policy (flagged, not silently deleted)." },
-        kyc_strict: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "AI-generated media is never allowed for KYC identity onboarding." },
-        newsroom_verify: { action: "FLAG", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "Signed AI graphic clearly marked for editorial disclosure." },
-        trust_and_safety: { action: "LABEL_AI", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "EU AI Act Art. 50 friendly: applies transparent 'AI-Generated' badge rather than blocking declared creative work." },
+        default: { action: "FLAG", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "Valid C2PA signed AI declaration honored under default policy (flagged rather than silently deleted)." },
+        kyc_strict: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "AI-generated media is never permitted for KYC identity onboarding." },
+        newsroom_verify: { action: "FLAG", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "Signed AI graphic marked for transparent editorial disclosure." },
+        trust_and_safety: { action: "LABEL_AI", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "EU AI Act Art. 50 friendly: applies transparent 'AI-Generated' label instead of blocking declared creative work." },
         contact_center_fraud: { action: "BLOCK", verdict: "fake", conf: "HIGH", tier: "Tier 1 — Provenance", reason: "Synthetic media blocked in fraud-sensitive workflow." }
       },
       cmd: 'curl -F file=@graphic.png -F models=c2pa,commfor -F policy={POLICY} http://localhost:8000/v1/detect'
@@ -185,7 +207,7 @@
   }
 
   /* -------------------------------------------------------------
-   * 2. Alex Hormozi Value Equation & SaaS Savings Calculator
+   * 2. Value Equation & SaaS Savings Calculator
    * ----------------------------------------------------------- */
   function initCalculator() {
     var root = document.getElementById("fx-calc");
@@ -205,15 +227,14 @@
 
     function update() {
       var monthly = Number(volSlider.value) * 1000;
-      var perCheck = Number(priceSlider.value) / 1000; // $0.005 .. $0.080
-      volOut.textContent = monthly.toLocaleString("en-US") + " checks / mo";
+      var perCheck = Number(priceSlider.value) / 1000;
+      volOut.textContent = monthly.toLocaleString("en-US") + " / mo";
       priceOut.textContent = "$" + perCheck.toFixed(3) + " / check";
 
       var annualSaas = monthly * 12 * perCheck;
       saasOut.textContent = fmtMoney(annualSaas) + "/yr";
       saveOut.textContent = fmtMoney(annualSaas) + "/yr";
-      var monthsSaved = monthly >= 500000 ? "6–9 months" : (monthly >= 100000 ? "4–6 months" : "2–4 months");
-      timeOut.textContent = monthsSaved;
+      timeOut.textContent = monthly >= 500000 ? "6–9 mos" : (monthly >= 100000 ? "4–6 mos" : "2–4 mos");
       egressOut.textContent = "0 bytes";
     }
 
@@ -223,30 +244,30 @@
   }
 
   /* -------------------------------------------------------------
-   * 3. Live Filterable 41-Model Benchmark Explorer
+   * 3. Filterable 41-Model Benchmark Explorer
    * ----------------------------------------------------------- */
   var MODELS = [
     { name: "gend-pe", fam: "video", metric: "0.956 AUC", bar: 96, bench: "SDFVD face swaps", speed: "6.7 s/vid L4", note: "Top video face-swap detector (Meta PE-Core L/14). Calibrate threshold before blocking." },
     { name: "gend", fam: "video", metric: "0.919 AUC", bar: 92, bench: "SDFVD face swaps", speed: "7.2 s/vid L4", note: "LayerNorm-tuned CLIP ViT-L/14; statistically tied with #1 on SDFVD." },
-    { name: "dfdet-clip", fam: "video", metric: "0.916 AUC", bar: 92, bench: "SDFVD face swaps", speed: "2.7 s/vid L4", note: "Fast CLIP video detector; lowest uncalibrated false alarms among top-3 video models." },
+    { name: "dfdet-clip", fam: "video", metric: "0.916 AUC", bar: 92, bench: "SDFVD face swaps", speed: "2.7 s/vid L4", note: "Fast CLIP video detector with lowest uncalibrated false alarms among top-3 video models." },
     { name: "xlsr-aasist-df", fam: "audio", metric: "0.0% EER", bar: 100, bench: "ASVspoof 2019 LA", speed: "29 ms/clip", note: "XLS-R 300M + AASIST with DF-track RawBoost augmentation for real-world codecs." },
-    { name: "nes2net-x-itw", fam: "audio", metric: "0.1% EER", bar: 99, bench: "ASVspoof 2019 LA", speed: "42 ms/clip", note: "Nested Res2Net on XLS-R tuned for In-the-Wild cloned voices." },
-    { name: "aasist-l", fam: "audio", metric: "1.4% EER", bar: 94, bench: "ASVspoof 2019 LA", speed: "13 ms/clip", note: "Ultra-lightweight 85K-param audio anti-spoofing model for real-time edge/CPU." },
-    { name: "commfor", fam: "image", metric: "0.877 AUC", bar: 88, bench: "SDFVD face crops", speed: "18.9/s bf16", note: "ViT-S/16 trained on 2.7M Community Forensics images from modern generators." },
-    { name: "rine", fam: "image", metric: "0.844 AUC", bar: 84, bench: "SDFVD face crops", speed: "227 ms/vid", note: "Multi-layer CLIP ViT-L/14 CLS probe; 0.0% uncalibrated FA on SDFVD crops." },
+    { name: "nes2net-x-itw", fam: "audio", metric: "0.1% EER", bar: 99, bench: "ASVspoof 2019 LA", speed: "42 ms/clip", note: "Nested Res2Net on XLS-R tuned specifically for In-the-Wild cloned voices." },
+    { name: "aasist-l", fam: "audio", metric: "1.4% EER", bar: 94, bench: "ASVspoof 2019 LA", speed: "13 ms/clip", note: "Ultra-lightweight 85K-param audio anti-spoofing model for real-time CPU & edge." },
+    { name: "commfor", fam: "image", metric: "0.877 AUC", bar: 88, bench: "SDFVD face crops", speed: "18.9/s bf16", note: "ViT-S/16 trained on 2.7M Community Forensics images across modern generators." },
+    { name: "rine", fam: "image", metric: "0.844 AUC", bar: 84, bench: "SDFVD face crops", speed: "227 ms/vid", note: "Multi-layer CLIP ViT-L/14 CLS probe; 0.0% uncalibrated FA on SDFVD face crops." },
     { name: "univfd", fam: "image", metric: "0.818 AUC", bar: 82, bench: "SDFVD face crops", speed: "16.2/s bf16", note: "Frozen CLIP ViT-L/14 linear probe; ultra-fast generalization baseline." },
     { name: "person-anomaly", fam: "identity", metric: "0.989 / 0.914 AUC", bar: 99, bench: "SDFVD face / ASV voice", speed: "~10 KB JSON", note: "Multi-prototype face, voice, or joint audiovisual shield — trains in Browser Studio from real media only + honest 'unsure'." },
-    { name: "id-voice + aasist", fam: "identity", metric: "1.9% SASV-EER", bar: 96, bench: "102,579 ASVspoof trials", speed: "real-time", note: "ECAPA-TDNN (0.8% SV-EER) fused with AASIST stops both human impostors & voice clones." },
+    { name: "id-voice + aasist", fam: "identity", metric: "1.9% SASV-EER", bar: 96, bench: "102,579 ASVspoof trials", speed: "real-time", note: "ECAPA-TDNN (0.8% SV-EER) fused with AASIST stops both human impostors and voice clones." },
     { name: "phys-voice", fam: "physics", metric: "0.752 / 0.790 AUC", bar: 79, bench: "ASVspoof (0 fakes in fit)", speed: "0.3% FAR@99", note: "Covariance-Adjusted Stouffer Z + Bonferroni anatomical guardrails; zero neural weights, honest 'unsure' in [0.85, 0.99)." },
     { name: "physdf", fam: "physics", metric: "0.752 AUC", bar: 75, bench: "ASVspoof + verified report", speed: "100% verified", note: "Unified physics forensic system + self-verifying Markdown/JSON reports; optional PhysicsGNN." },
-    { name: "phys-lighting", fam: "physics", metric: "Honest 'unsure'", bar: 55, bench: "SDFVD + boundary ΔE_ab", speed: "CPU", note: "9-coeff SH lighting + face-boundary CIE Lab chromatic continuity; abstains honestly until domain-calibrated." },
+    { name: "phys-lighting", fam: "physics", metric: "Honest 'unsure'", bar: 55, bench: "SDFVD + boundary ΔE_ab", speed: "CPU", note: "9-coeff SH lighting + face-boundary CIE Lab chromatic continuity; abstains honestly until calibrated." },
     { name: "c2pa", fam: "provenance", metric: "1.000 AUC", bar: 100, bench: "Provenance Suite", speed: "3.1 ms CPU", note: "Cryptographic ES256 Content Credentials: catches post-signing tampering & honors signed AI declarations." },
-    { name: "watermark-audio", fam: "provenance", metric: "1.000 AUC", bar: 100, bench: "AudioSeal Suite", speed: "16-bit decode", note: "Meta AudioSeal watermark detection & localized frame timeline — survives noise & telephony." },
+    { name: "watermark-audio", fam: "provenance", metric: "1.000 AUC", bar: 100, bench: "AudioSeal Suite", speed: "16-bit decode", note: "Meta AudioSeal watermark detection & localized timeline — robust to noise & telephony." },
     { name: "watermark-image", fam: "provenance", metric: "1.000 AUC", bar: 100, bench: "SD/SDXL/SVD Suite", speed: "11.6 ms CPU", note: "Bit-accurate DwtDctSvd invisible watermark decoder for Stable Diffusion & SVD." },
-    { name: "metadata", fam: "provenance", metric: "1.000 AUC", bar: 100, bench: "Provenance Suite", speed: "3.9 ms CPU", note: "Detects A1111, ComfyUI, Midjourney, IPTC AI XMP, and track-length mismatches; never falsely vouches 'real'." },
+    { name: "metadata", fam: "provenance", metric: "1.000 AUC", bar: 100, bench: "Provenance Suite", speed: "3.9 ms CPU", note: "Detects A1111, ComfyUI, Midjourney, IPTC AI XMP, and track-length mismatches; never vouches 'real'." },
     { name: "doc-pdf", fam: "document", metric: "1.000 AUC", bar: 100, bench: "80-PDF Forgery Suite", speed: "0.4 ms CPU", note: "Zero-C-dependency structural PDF analyzer catching incremental edits, ByteRange shadow attacks & overlay fonts." },
     { name: "img-localize", fam: "localization", metric: "0.973 Pixel AUC", bar: 97, bench: "Splice Mask Suite", speed: "19.0 ms CPU", note: "Texture-conditioned IRLS SRM + ELA + HF spectral heatmaps (1.000 image AUC) + detector attribution." },
-    { name: "stablesyncnet", fam: "audiovisual", metric: "LAV-DF benchmark", bar: 86, bench: "Lip-sync mismatch", speed: "GPU", note: "LatentSync 401M lip-sync verifier (with syncnet & avad; full results in av_benchmark.md)." }
+    { name: "stablesyncnet", fam: "audiovisual", metric: "LAV-DF benchmark", bar: 86, bench: "Lip-sync mismatch", speed: "GPU", note: "LatentSync 401M lip-sync verifier (alongside syncnet & avad; full results in av_benchmark.md)." }
   ];
 
   function initModelExplorer() {
@@ -268,7 +289,7 @@
       });
 
       if (!list.length) {
-        grid.innerHTML = '<div style="grid-column:1/-1;color:var(--fx-ink-muted);padding:1rem;">No models match that filter. Try clearing the search or checking the full 41-model Leaderboard.</div>';
+        grid.innerHTML = '<div style="grid-column:1/-1;color:var(--fx-ink-2);padding:1rem;">No models match that filter. Clear the search or open the full 41-model Leaderboard.</div>';
         return;
       }
 
@@ -277,11 +298,11 @@
         var snippet = 'forensix.load("' + loadName + '").predict(media)';
         return '<div class="fx-model-card">' +
           '<div class="fx-model-top"><span class="fx-model-name">' + m.name + '</span><span class="fx-model-fam">' + m.fam + '</span></div>' +
-          '<div class="fx-model-metric">' + m.metric + ' <span style="font-weight:500;font-size:0.75rem;color:var(--fx-ink-muted)">· ' + m.bench + '</span></div>' +
+          '<div class="fx-model-metric">' + m.metric + ' <span style="font-weight:500;font-size:0.74rem;color:var(--fx-ink-3)">· ' + m.bench + '</span></div>' +
           '<div class="fx-bar-track"><div class="fx-bar-fill" style="width:' + m.bar + '%"></div></div>' +
           '<div class="fx-model-note">' + m.note + '</div>' +
           '<div class="fx-model-foot"><span>' + m.speed + '</span>' +
-          '<button type="button" class="fx-mini-copy" data-copy="' + snippet.replace(/"/g, "&quot;") + '">Copy 1-liner</button></div>' +
+          '<button type="button" class="fx-mini-copy" data-copy="' + snippet.replace(/"/g, "&quot;") + '">Copy snippet</button></div>' +
           "</div>";
       }).join("");
     }
@@ -309,20 +330,20 @@
   }
 
   /* -------------------------------------------------------------
-   * 4. Role Mission Picker (Commitment & Unity)
+   * 4. Role Playbook Selector
    * ----------------------------------------------------------- */
   var ROLES = {
     individual: {
-      headline: "Build your personal face + voice deepfake shield in 60 seconds",
-      badge: "100% Private · Zero Uploads",
+      headline: "Build your personal face & voice deepfake shield in 60 seconds",
+      badge: "100% On-Device · Zero Uploads",
       steps: [
-        "Open ForensiX Browser Studio (runs completely inside your browser tab on WebGPU or WASM).",
+        "Open ForensiX Browser Studio — runs completely inside your browser tab on WebGPU or WebAssembly.",
         "Click 'Record 5s (Webcam / Mic)' or drop real photos/clips to train a ~10 KB multi-prototype model.",
-        "Drop any suspicious video or voice note to check it instantly — with honest 'unsure' alerts if borderline."
+        "Drop any suspicious video or voice note to check it immediately, with honest 'unsure' alerts if borderline."
       ],
       stack: "person-anomaly (face + voice audiovisual) · Browser Studio",
       cmd: "python -m forensix.server && open http://localhost:8000/ui/studio/",
-      ctaText: "Launch Browser Studio Now →",
+      ctaText: "Launch Browser Studio →",
       ctaHref: "studio/index.html"
     },
     kyc: {
@@ -330,21 +351,21 @@
       badge: "Policy: kyc_strict",
       steps: [
         "Run gend-pe + multiface tracking on onboarding selfies and doc-pdf (0.4 ms) on uploaded PDF statements.",
-        "Enroll customer identity via person-anomaly so replayed or swapped liveness checks fail immediately.",
-        "Calibrate false alarms with split-conformal prediction and audit demographic fairness before launch."
+        "Enroll account holders via person-anomaly so replayed or swapped liveness checks fail automatically.",
+        "Calibrate false alarms with split-conformal coverage guarantees and audit fairness before launch."
       ],
       stack: "gend-pe · person-anomaly · doc-pdf · c2pa · kyc_strict",
       cmd: "python -m forensix.server --preload gend-pe doc-pdf c2pa --default-policy kyc_strict",
-      ctaText: "Read Quickstart Guide →",
+      ctaText: "Open 10-Minute Quickstart →",
       ctaHref: "getting-started/"
     },
     fraud: {
       headline: "Catch live voice clones mid-call before a wire transfer clears",
       badge: "Policy: contact_center_fraud",
       steps: [
-        "Stream live 16 kHz call audio over WS /v1/stream/audio with nes2net-x-itw + aasist-l.",
-        "Fuse id-voice + aasist (1.9% SASV-EER across 102,579 trials) + phys-voice Stouffer Z corroboration.",
-        "Trigger step-up authentication automatically on any spoof or 'unsure' escalation via signed webhooks."
+        "Stream live 16 kHz call audio over WS /v1/stream/audio with nes2net-x-itw and aasist-l.",
+        "Fuse id-voice + aasist (1.9% SASV-EER across 102,579 trials) with phys-voice Stouffer Z corroboration.",
+        "Trigger step-up authentication automatically on any spoof or 'unsure' escalation via HMAC webhooks."
       ],
       stack: "nes2net-x-itw · id-voice · aasist · phys-voice · WS /v1/stream/audio",
       cmd: "python -m forensix.server --preload nes2net-x-itw aasist id-voice phys-voice",
@@ -421,15 +442,15 @@
   }
 
   /* -------------------------------------------------------------
-   * 5. Interactive UI Screenshot Showcase
+   * 5. Interactive Web Manager Showcase
    * ----------------------------------------------------------- */
   var SCREENS = [
-    { key: "overview", img: "images/ui/overview.png", cap: "Live operations dashboard: throughput, verdicts, latency histograms, drift alerts, and active models at a glance." },
-    { key: "test", img: "images/ui/test.png", cap: "Interactive forensic tester: drop any image, video, audio, or PDF to see detector scores, C2PA provenance, heatmaps, and policy verdicts." },
-    { key: "leaderboard", img: "images/ui/leaderboard.png", cap: "Live 41-model leaderboard: all 12 commercially usable benchmarks with 95% bootstrap/Wilson intervals served straight from results/." },
-    { key: "calibration", img: "images/ui/calibration.png", cap: "One-click calibration jobs: lock in your exact false-alarm budget with split-conformal coverage guarantees and before/after plots." },
-    { key: "fairness", img: "images/ui/fairness.png", cap: "NIST-style demographic fairness audits: false-alarm rates by skin tone, age, and gender with confidence intervals and significance tests." },
-    { key: "models", img: "images/ui/models.png", cap: "Live model registry: inspect licenses, memory footprint, and load/unload any of the 41 models without restarting." }
+    { key: "overview", url: "forensix.local/ui/", img: "images/ui/overview.png", cap: "Live operations dashboard: throughput, verdicts, latency histograms, drift alerts, and loaded models at a glance." },
+    { key: "test", url: "forensix.local/ui/test", img: "images/ui/test.png", cap: "Interactive forensic tester: drop any image, video, audio, or PDF for detector scores, C2PA provenance, heatmaps, and policy verdicts." },
+    { key: "leaderboard", url: "forensix.local/ui/leaderboard", img: "images/ui/leaderboard.png", cap: "Live 41-model leaderboard: all 12 commercially usable benchmarks with 95% bootstrap/Wilson intervals served straight from results/." },
+    { key: "calibration", url: "forensix.local/ui/calibration", img: "images/ui/calibration.png", cap: "One-click calibration jobs: lock in your exact false-alarm budget with split-conformal coverage guarantees and before/after curves." },
+    { key: "fairness", url: "forensix.local/ui/fairness", img: "images/ui/fairness.png", cap: "NIST-style demographic fairness audits: false-alarm rates by skin tone, age, and gender with confidence intervals and significance tests." },
+    { key: "models", url: "forensix.local/ui/models", img: "images/ui/models.png", cap: "Live model registry: inspect commercial licenses, memory footprint, and load/unload any of the 41 models with zero downtime." }
   ];
 
   function initShowcase() {
@@ -438,15 +459,20 @@
     var pills = root.querySelector("#fx-ui-pills");
     var img = root.querySelector("#fx-ui-img");
     var cap = root.querySelector("#fx-ui-cap");
+    var urlEl = root.querySelector("#fx-ui-url");
 
     function show(key) {
       var s = SCREENS.find(function (x) { return x.key === key; }) || SCREENS[0];
       pills.querySelectorAll(".fx-pill").forEach(function (p) {
         p.classList.toggle("is-active", p.dataset.ui === s.key);
       });
+      img.style.opacity = "0.4";
       img.src = s.img;
       img.alt = s.cap;
       cap.textContent = s.cap;
+      if (urlEl) urlEl.textContent = s.url;
+      img.onload = function () { img.style.opacity = "1"; };
+      setTimeout(function () { img.style.opacity = "1"; }, 180);
     }
 
     pills.addEventListener("click", function (e) {
