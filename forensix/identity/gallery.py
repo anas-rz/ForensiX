@@ -5,6 +5,8 @@ model is refused, because embeddings from different models aren't comparable.
 """
 
 import json
+import os
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -42,9 +44,19 @@ class Gallery:
         return self.people[name]["embeddings"]
 
     def save(self, path: str | Path) -> None:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
         arrays = {f"emb_{i}": p["embeddings"] for i, p in enumerate(self.people.values())}
         meta = {"model": self.model, "people": [{"name": n, "sources": p["sources"]} for n, p in self.people.items()]}
-        np.savez_compressed(path, meta=np.array(json.dumps(meta)), **arrays)
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".part")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                np.savez_compressed(f, meta=np.array(json.dumps(meta)), **arrays)
+            os.replace(tmp, path)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise
 
     @classmethod
     def load(cls, path: str | Path, model: str | None = None) -> "Gallery":

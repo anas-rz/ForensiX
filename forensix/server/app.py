@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from typing import Literal
@@ -121,7 +122,10 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     manager = ModelManager(config)
     jobs = Jobs(manager.store, manager, config)
     telemetry = Telemetry()
-    state = {"ready": False, "started": time.time()}
+    state = {"ready": False, "started": time.time(), "inflight": 0}
+    detect_sem: asyncio.Semaphore | None = (
+        asyncio.Semaphore(config.max_concurrent_requests) if config.max_concurrent_requests > 0 else None
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -143,6 +147,14 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     app.state.manager = manager
     app.state.telemetry = telemetry
     app.state.config = config
+    if config.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=config.cors_origins,
+            allow_credentials="*" not in config.cors_origins,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
     def check_key(request: Request, admin: bool = False) -> None:
         expected = (config.admin_key or config.api_key) if admin else config.api_key
@@ -213,7 +225,11 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                 "gallery_persistent": bool(config.gallery_dir),
                 "limits": {"max_upload_mb": config.max_upload_mb, "max_dataset_mb": config.max_dataset_mb,
                            "max_video_seconds": config.max_video_seconds,
-                           "max_video_height": config.max_video_height},
+                           "max_video_height": config.max_video_height,
+                           "max_concurrent_requests": config.max_concurrent_requests,
+                           "max_batch_files": config.max_batch_files,
+                           "max_batch_mb": config.max_batch_mb,
+                           "max_image_pixels": config.max_image_pixels},
                 "ready": state["ready"], "uptime_s": round(time.time() - state["started"], 1)}
 
     benchmarks_cache: dict = {}
@@ -298,7 +314,8 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
 
     # -- detection ---------------------------------------------------------------
 
-    async def save_upload(upload: UploadFile, directory: Path, limit_mb: float | None = None) -> Path:
+    async def save_upload(upload: UploadFile, directory: Path, limit_mb: float | None = None,
+                          budget: list[int] | None = None) -> Path:
         limit_mb = config.max_upload_mb if limit_mb is None else limit_mb
         limit = int(limit_mb * 1024 * 1024)
         path, size = directory / "upload", 0
@@ -307,6 +324,10 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                 size += len(chunk)
                 if size > limit:
                     raise HTTPException(413, f"File larger than {limit_mb:g} MB")
+                if budget is not None:
+                    budget[0] -= len(chunk)
+                    if budget[0] < 0:
+                        raise HTTPException(413, f"Batch larger than {config.max_batch_mb:g} MB")
                 f.write(chunk)
         if size == 0:
             raise HTTPException(400, "Empty file")
@@ -356,13 +377,14 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             result["details"] = to_jsonable(pred.details)
         return result
 
-    async def prepare(upload: UploadFile, tmp: Path) -> tuple[Path, str, MediaInfo, dict | None, Path]:
+    async def prepare(upload: UploadFile, tmp: Path,
+                      budget: list[int] | None = None) -> tuple[Path, str, MediaInfo, dict | None, Path]:
         """Save, hash, probe and bound an upload: ``(path, sha256, info, bounded, original)``; ``original``
         is the file as uploaded, ``path`` the one models score (re-encoded if it was too long or large)."""
-        raw = await save_upload(upload, tmp)
+        raw = await save_upload(upload, tmp, budget=budget)
         sha = await run_in_threadpool(sha256_file, raw)
         try:
-            info = await run_in_threadpool(probe, raw)
+            info = await run_in_threadpool(probe, raw, config.max_image_pixels)
         except ValueError as e:
             raise HTTPException(415, str(e)) from None
         original = path = raw.rename(raw.with_suffix(info.suffix(Path(upload.filename or "").suffix)))
@@ -372,14 +394,30 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                                                     config.max_video_height, tmp)
         return path, sha, info, bounded, original
 
+    @asynccontextmanager
+    async def admit_detection():
+        if detect_sem is not None:
+            try:
+                await asyncio.wait_for(detect_sem.acquire(), timeout=max(0.0, config.request_queue_timeout_s))
+            except asyncio.TimeoutError:
+                raise HTTPException(503, "Server busy; retry shortly", headers={"Retry-After": "5"}) from None
+        state["inflight"] += 1
+        try:
+            yield
+        finally:
+            state["inflight"] -= 1
+            if detect_sem is not None:
+                detect_sem.release()
+
     async def detect_one(upload: UploadFile, models: list[str] | None, identity: str | None,
-                         details: bool, segments: bool) -> dict:
+                         details: bool, segments: bool, budget: list[int] | None = None) -> dict:
         start = time.perf_counter()
-        with tempfile.TemporaryDirectory(dir=config.tmp_dir) as tmp:
-            path, sha, info, bounded, original = await prepare(upload, Path(tmp))
-            names = models or config.default_models.get(info.modality, [])
-            results = await asyncio.gather(*(run_model(n, path, sha, info, identity, details, segments, original)
-                                             for n in names))
+        async with admit_detection():
+            with tempfile.TemporaryDirectory(dir=config.tmp_dir) as tmp:
+                path, sha, info, bounded, original = await prepare(upload, Path(tmp), budget=budget)
+                names = models or config.default_models.get(info.modality, [])
+                results = await asyncio.gather(*(run_model(n, path, sha, info, identity, details, segments, original)
+                                                 for n in names))
         return {
             "id": uuid.uuid4().hex, "filename": upload.filename, "sha256": sha,
             "media": {"kind": info.kind, "has_audio": info.has_audio, "duration_s": info.duration_s,
@@ -416,11 +454,14 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         segments: bool = Form(False),
     ):
         """Score several files. They run concurrently, so image and audio models batch them."""
+        if config.max_batch_files > 0 and len(files) > config.max_batch_files:
+            raise HTTPException(413, f"Batch has {len(files)} files; limit is {config.max_batch_files}")
         names = parse_models(models)
+        budget = [int(config.max_batch_mb * 1024 * 1024)] if config.max_batch_mb > 0 else None
 
         async def one(f: UploadFile) -> dict:
             try:
-                return await detect_one(f, names, identity, details, segments)
+                return await detect_one(f, names, identity, details, segments, budget=budget)
             except HTTPException as e:
                 return {"filename": f.filename, "error": e.detail, "status_code": e.status_code}
 
@@ -452,7 +493,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                 sub.mkdir()
                 raw = await save_upload(f, sub)
                 try:
-                    info = await run_in_threadpool(probe, raw)
+                    info = await run_in_threadpool(probe, raw, config.max_image_pixels)
                 except ValueError as e:
                     raise HTTPException(415, f"{f.filename}: {e}") from None
                 paths.append(raw.rename(raw.with_suffix(info.suffix(Path(f.filename or "").suffix))))
@@ -554,6 +595,17 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             raise HTTPException(404, f"Unknown job {job_id!r}")
         return to_jsonable(job)
 
+    @app.delete("/v1/jobs/{job_id}", tags=["calibration"], dependencies=[Depends(shared_writer)])
+    async def cancel_job(job_id: str):
+        """Cancel a queued or running background job."""
+        try:
+            job = jobs.cancel(job_id)
+        except ValueError as e:
+            raise HTTPException(409, str(e)) from None
+        if job is None:
+            raise HTTPException(404, f"Unknown job {job_id!r}")
+        return to_jsonable(job)
+
     def calibration_status(model: str) -> dict:
         store, active = manager.store, manager.store.active(model)
         versions = []
@@ -628,7 +680,11 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         return calibration_status(model)
 
     if config.metrics:
-        @app.get("/metrics", include_in_schema=False)
+        def metrics_access(request: Request) -> None:
+            if config.metrics_auth:
+                check_key(request, admin=True)
+
+        @app.get("/metrics", include_in_schema=False, dependencies=[Depends(metrics_access)])
         async def metrics():
             """Prometheus text format: server, per-model and job counters."""
             return PlainTextResponse(prometheus_metrics(manager, jobs, state), media_type="text/plain; version=0.0.4")
@@ -674,6 +730,7 @@ def prometheus_metrics(manager, jobs, state) -> str:
     stats = manager.stats()
     metric("ready", "gauge", "1 when preloaded models are in memory", [({}, 1 if state["ready"] else 0)])
     metric("uptime_seconds", "gauge", "Seconds since the server started", [({}, time.time() - state["started"])])
+    metric("inflight_requests", "gauge", "Detection requests currently executing", [({}, state.get("inflight", 0))])
     metric("models_loaded", "gauge", "Models in memory", [({}, len(stats))])
     per = lambda key: [({"model": n, "family": m["family"]}, m[key] or 0) for n, m in stats.items()]  # noqa: E731
     metric("requests_total", "counter", "Predictions computed per model (cache misses)", per("calls"))
@@ -687,7 +744,8 @@ def prometheus_metrics(manager, jobs, state) -> str:
     for j in jobs.all():
         by_status[j["status"]] = by_status.get(j["status"], 0) + 1
     metric("jobs", "gauge", "Calibration jobs since start, by status",
-           [({"status": s}, by_status.get(s, 0)) for s in ("queued", "running", "done", "failed")])
+           [({"status": s}, by_status.get(s, 0))
+            for s in ("queued", "running", "done", "failed", "cancelled", "interrupted")])
     active = [({"model": m}, a[0]) for m in manager.store.models() if (a := manager.store.active(m))]
     metric("calibration_active_version", "gauge", "Active calibration version per model", active)
     return "\n".join(lines) + "\n"

@@ -1,0 +1,82 @@
+# Continuous Integration: lint, offline unit tests, and infrastructure security checks.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - name: Check syntax, undefined names, and critical errors
+        run: ruff check --select E9,F63,F7,F82 forensix scripts tests
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[dev,server]"
+      - name: Run offline unit and server test suite
+        run: |
+          pytest -q -k "not audioseal" \
+            tests/test_core.py \
+            tests/test_server.py \
+            tests/test_calibration.py \
+            tests/test_fusion.py \
+            tests/test_fairness.py \
+            tests/test_leaderboard.py \
+            tests/test_cli.py \
+            tests/test_batch.py \
+            tests/test_provenance.py \
+            tests/test_eval_script.py \
+            tests/test_eval_de2024.py \
+            tests/test_image_eval_scripts.py
+
+  finetune-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[dev,finetune]"
+      - name: Run fine-tuning and PEFT/LoRA tests
+        run: pytest -q tests/test_finetuning.py
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan Dockerfile and Kubernetes manifests with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit Python dependencies (pip-audit)
+        continue-on-error: true
+        run: |
+          pip install pip-audit
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[server]"
+          pip-audit --desc

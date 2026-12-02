@@ -42,7 +42,18 @@ class ServerConfig:
     batch_wait_ms: float = 5.0
     # results kept per (file hash, model); 0 disables the cache
     result_cache_size: int = 10000
+    # optional Redis / Valkey URL for cross-replica result caching (e.g. "redis://redis:6379/0")
+    redis_url: str | None = None
+    result_cache_ttl_s: int = 3600
+    # request admission control: caps concurrent detection pipelines (0 disables)
+    max_concurrent_requests: int = 16
+    request_queue_timeout_s: float = 30.0
     max_upload_mb: float = 500.0
+    # limits on POST /v1/detect/batch (file count and cumulative size across one batch)
+    max_batch_files: int = 32
+    max_batch_mb: float = 1000.0
+    # pixel limit to guard against image decompression bombs (~89 MP default)
+    max_image_pixels: int = 89_478_485
     # labelled datasets uploaded for calibration (ZIP size, and size once extracted)
     max_dataset_mb: float = 20000.0
     # longer or larger videos are re-encoded within these limits before scoring
@@ -54,6 +65,8 @@ class ServerConfig:
     api_key: str | None = None
     # model loading, unloading and gallery changes need this key when set (else api_key)
     admin_key: str | None = None
+    # allowed CORS origins (empty disables CORS headers); e.g. ["https://app.example.com"]
+    cors_origins: list[str] = field(default_factory=list)
     tmp_dir: str | None = None
     # benchmark result JSONs shown in the UI (files with a "models" dict, e.g. from scripts/eval_*.py);
     # None: the repo's results/ folder if present; "" disables
@@ -68,6 +81,8 @@ class ServerConfig:
     admin_endpoints: bool = True
     # Prometheus metrics at /metrics (aggregate counters only, no media or keys)
     metrics: bool = True
+    # require API/admin auth on /metrics when auth is enabled (off by default for internal Prometheus scrapes)
+    metrics_auth: bool = False
 
     @classmethod
     def load(cls, path: str | Path | None = None, **overrides) -> "ServerConfig":

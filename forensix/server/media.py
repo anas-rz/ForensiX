@@ -50,13 +50,22 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def probe(path: Path) -> MediaInfo:
+def probe(path: Path, max_image_pixels: int | None = None) -> MediaInfo:
     """What ``path`` contains, from its content rather than its extension."""
     try:
         with Image.open(path) as img:
             if img.format in IMAGE_FORMATS and not getattr(img, "is_animated", False):
+                if max_image_pixels and img.width * img.height > max_image_pixels:
+                    raise ValueError(
+                        f"Image size ({img.width}x{img.height} = {img.width * img.height:,} pixels) "
+                        f"exceeds limit ({max_image_pixels:,})"
+                    )
                 img.verify()
                 return MediaInfo("image", image_format=img.format)
+    except Image.DecompressionBombError as e:
+        raise ValueError(f"Image exceeds maximum pixel limit: {e}") from None
+    except ValueError:
+        raise
     except Exception:
         pass
     if shutil.which("ffprobe"):

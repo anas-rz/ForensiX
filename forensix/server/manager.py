@@ -1,7 +1,9 @@
 """Loaded models: kept in memory, warmed up, shared safely between requests."""
 
 import hashlib
+import json
 import logging
+import math
 import queue
 import threading
 import time
@@ -33,6 +35,7 @@ class Entry:
     family: str
     detector: object
     lock: threading.Lock = field(default_factory=threading.Lock)
+    stats_lock: threading.Lock = field(default_factory=threading.Lock)
     batcher: "Batcher | None" = None
     load_seconds: float = 0.0
     loaded_at: float = field(default_factory=time.time)
@@ -44,6 +47,86 @@ class Entry:
     busy_seconds: float = 0.0
     batches: int = 0
     batched_items: int = 0
+
+
+def _prediction_to_json(pred: Prediction) -> str:
+    """Serialize a Prediction to JSON for cross-replica caching (Redis/Valkey)."""
+    def _clean(x):
+        if isinstance(x, dict):
+            return {str(k): _clean(v) for k, v in x.items()}
+        if isinstance(x, (list, tuple)):
+            return [_clean(v) for v in x]
+        if isinstance(x, np.ndarray):
+            return _clean(x.tolist())
+        if isinstance(x, np.generic):
+            x = x.item()
+        if isinstance(x, float) and not math.isfinite(x):
+            return None
+        if isinstance(x, (str, int, float, bool)) or x is None:
+            return x
+        return str(x)
+
+    return json.dumps({
+        "model": pred.model,
+        "fake_prob": _clean(pred.fake_prob),
+        "threshold": _clean(pred.threshold),
+        "segment_fake_probs": _clean(pred.segment_fake_probs),
+        "score_type": pred.score_type,
+        "details": _clean(pred.details),
+    })
+
+
+def _prediction_from_json(raw: bytes | str) -> Prediction:
+    d = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
+    return Prediction(
+        model=d["model"],
+        fake_prob=float(d["fake_prob"]) if d["fake_prob"] is not None else float("nan"),
+        threshold=float(d["threshold"]) if d["threshold"] is not None else None,
+        segment_fake_probs=tuple(float(x) for x in (d.get("segment_fake_probs") or ())),
+        score_type=d.get("score_type", "probability"),
+        details=d.get("details") or {},
+    )
+
+
+class _RedisResultCache:
+    """Best-effort shared result cache backed by Redis/Valkey; falls back silently on errors."""
+
+    def __init__(self, client, ttl_s: int = 3600, prefix: str = "forensix:pred:v1:"):
+        self._client = client
+        self._ttl_s = max(1, int(ttl_s))
+        self._prefix = prefix
+
+    @classmethod
+    def from_url(cls, url: str, ttl_s: int = 3600) -> "_RedisResultCache | None":
+        try:
+            import redis
+        except ImportError:
+            log.warning("redis_url is set, but the 'redis' package is not installed; using in-memory cache only")
+            return None
+        try:
+            client = redis.Redis.from_url(url, socket_connect_timeout=2, socket_timeout=2)
+            return cls(client, ttl_s=ttl_s)
+        except Exception as e:
+            log.warning("could not initialize Redis cache (%s); using in-memory cache only", e)
+            return None
+
+    def _rkey(self, key: tuple) -> str:
+        digest = hashlib.sha256(json.dumps(key, default=str).encode("utf-8")).hexdigest()
+        return f"{self._prefix}{digest}"
+
+    def get(self, key: tuple) -> Prediction | None:
+        try:
+            raw = self._client.get(self._rkey(key))
+            return _prediction_from_json(raw) if raw is not None else None
+        except Exception as e:
+            log.debug("Redis cache get failed: %s", e)
+            return None
+
+    def put(self, key: tuple, pred: Prediction) -> None:
+        try:
+            self._client.setex(self._rkey(key), self._ttl_s, _prediction_to_json(pred))
+        except Exception as e:
+            log.debug("Redis cache set failed: %s", e)
 
 
 class Batcher:
@@ -86,8 +169,9 @@ class Batcher:
 
     def _score(self, batch) -> None:
         paths = [p for p, _ in batch]
-        self.entry.batches += 1
-        self.entry.batched_items += len(batch)
+        with self.entry.stats_lock:
+            self.entry.batches += 1
+            self.entry.batched_items += len(batch)
         with self.entry.lock:
             try:
                 preds = self.entry.detector.predict_batch(paths, batch_size=self.max_batch)
@@ -105,13 +189,19 @@ class Batcher:
 
 
 class ModelManager:
-    def __init__(self, config: ServerConfig):
+    def __init__(self, config: ServerConfig, redis_client=None):
         self.config = config
         self._entries: "OrderedDict[str, Entry]" = OrderedDict()
         self._lock = threading.Lock()
         self._loading: dict[str, threading.Lock] = {}
         self._results: "OrderedDict[tuple, Prediction]" = OrderedDict()
         self._results_lock = threading.Lock()
+        if redis_client is not None:
+            self._redis_cache: _RedisResultCache | None = _RedisResultCache(redis_client, config.result_cache_ttl_s)
+        elif config.redis_url:
+            self._redis_cache = _RedisResultCache.from_url(config.redis_url, config.result_cache_ttl_s)
+        else:
+            self._redis_cache = None
         # detectors stay uncalibrated; calibrations apply to their predictions, so a new
         # table takes effect without reloading the model and calibration data is scored raw
         self.store = CalibrationStore(config.calibration_dir)
@@ -256,9 +346,11 @@ class ModelManager:
         key = (sha256, name, self.config.weights.get(name), identity, entry.gallery_version)
         cached = self._cache_get(key)
         if cached is not None:
-            entry.cache_hits += 1
+            with entry.stats_lock:
+                entry.cache_hits += 1
             return cached, True
         start = time.perf_counter()
+        failed = False
         try:
             if entry.batcher is not None:
                 pred = entry.batcher.submit(path).result()
@@ -273,30 +365,46 @@ class ModelManager:
                     start = time.perf_counter()
                     pred = entry.detector.predict(path)
         except Exception:
-            entry.errors += 1
+            failed = True
             raise
         finally:
-            entry.calls += 1
-            entry.busy_seconds += time.perf_counter() - start
+            elapsed = time.perf_counter() - start
+            with entry.stats_lock:
+                entry.calls += 1
+                entry.busy_seconds += elapsed
+                if failed:
+                    entry.errors += 1
         self._cache_put(key, pred)
         return pred, False
 
     def _cache_get(self, key) -> Prediction | None:
-        if self.config.result_cache_size <= 0:
+        if self.config.result_cache_size <= 0 and self._redis_cache is None:
             return None
-        with self._results_lock:
-            pred = self._results.get(key)
+        if self.config.result_cache_size > 0:
+            with self._results_lock:
+                pred = self._results.get(key)
+                if pred is not None:
+                    self._results.move_to_end(key)
+                    return pred
+        if self._redis_cache is not None:
+            pred = self._redis_cache.get(key)
             if pred is not None:
-                self._results.move_to_end(key)
-            return pred
+                if self.config.result_cache_size > 0:
+                    self._local_cache_put(key, pred)
+                return pred
+        return None
 
-    def _cache_put(self, key, pred: Prediction) -> None:
-        if self.config.result_cache_size <= 0:
-            return
+    def _local_cache_put(self, key, pred: Prediction) -> None:
         with self._results_lock:
             self._results[key] = pred
             while len(self._results) > self.config.result_cache_size:
                 self._results.popitem(last=False)
+
+    def _cache_put(self, key, pred: Prediction) -> None:
+        if self.config.result_cache_size > 0:
+            self._local_cache_put(key, pred)
+        if self._redis_cache is not None:
+            self._redis_cache.put(key, pred)
 
     # -- identity galleries ------------------------------------------------------
 
@@ -348,10 +456,15 @@ class ModelManager:
     def stats(self) -> dict:
         with self._lock:
             entries = list(self._entries.values())
-        return {e.name: {"family": e.family, "load_seconds": e.load_seconds, "calls": e.calls,
-                         "errors": e.errors, "cache_hits": e.cache_hits,
-                         "mean_seconds": round(e.busy_seconds / e.calls, 3) if e.calls else None,
-                         "mean_batch_size": round(e.batched_items / e.batches, 2) if e.batches else None,
-                         "busy_seconds": round(e.busy_seconds, 3), "batches": e.batches,
-                         "batched_items": e.batched_items}
-                for e in entries}
+        out = {}
+        for e in entries:
+            with e.stats_lock:
+                out[e.name] = {
+                    "family": e.family, "load_seconds": e.load_seconds, "calls": e.calls,
+                    "errors": e.errors, "cache_hits": e.cache_hits,
+                    "mean_seconds": round(e.busy_seconds / e.calls, 3) if e.calls else None,
+                    "mean_batch_size": round(e.batched_items / e.batches, 2) if e.batches else None,
+                    "busy_seconds": round(e.busy_seconds, 3), "batches": e.batches,
+                    "batched_items": e.batched_items,
+                }
+        return out

@@ -709,3 +709,154 @@ def test_fairness_report_end_to_end(tmp_path):
         assert "Fairness report" in c.get(f"/v1/fairness/{job.json()['id']}?format=markdown").text
         assert c.get("/v1/fairness").json()["reports"][0]["id"] == job.json()["id"]
         assert c.post("/v1/fairness", json={"dataset": ds["id"], "models": ["metadata"]}).status_code == 422
+
+
+# -- Phase 1 production hardening tests ---------------------------------------------------
+
+def test_batch_limits_and_image_pixel_bomb_guard():
+    with client(max_batch_files=2) as c:
+        files = [("files", (f"{i}.png", png(i * 20))) for i in range(3)]
+        assert c.post("/v1/detect/batch", files=files, data={"models": "toy-image"}).status_code == 413
+
+    with client(max_batch_mb=0.001) as c:
+        files = [("files", (f"{i}.wav", wav(0.1))) for i in range(2)]
+        res = c.post("/v1/detect/batch", files=files, data={"models": "toy-audio"}).json()["results"]
+        assert any(r.get("status_code") == 413 for r in res)
+
+    with client(max_image_pixels=100) as c:
+        # 16x16 = 256 pixels > 100
+        r = detect(c, png(128))
+        assert r.status_code == 415
+        assert "pixel" in r.json()["detail"].lower()
+
+
+def test_cors_and_metrics_auth():
+    with client(api_key="k", admin_key="admin", metrics_auth=True, cors_origins=["https://app.example.com"]) as c:
+        assert c.get("/metrics").status_code == 401
+        assert c.get("/metrics", headers={"X-API-Key": "k"}).status_code == 401
+        m = c.get("/metrics", headers={"X-API-Key": "admin"})
+        assert m.status_code == 200
+        assert "forensix_inflight_requests" in m.text
+        assert 'status="cancelled"' in m.text and 'status="interrupted"' in m.text
+
+        cors = c.options(
+            "/v1/detect",
+            headers={"Origin": "https://app.example.com", "Access-Control-Request-Method": "POST"},
+        )
+        assert cors.headers.get("access-control-allow-origin") == "https://app.example.com"
+
+
+def test_concurrency_admission_backpressure():
+    import threading
+
+    gate = threading.Event()
+    entered = threading.Event()
+    t = transforms.Compose([transforms.CenterCrop(8), transforms.ToTensor()])
+
+    class SlowImage(ImageDetector):
+        def _fake_probs(self, batch):
+            entered.set()
+            gate.wait(timeout=5.0)
+            return batch.mean(dim=(1, 2, 3))
+
+    register(ModelSpec("toy-slow", "image", lambda w, device="cpu": SlowImage("toy-slow", nn.Identity(), t, device),
+                       None, "MIT", "", "", "slow"))
+    try:
+        with client(max_concurrent_requests=1, request_queue_timeout_s=0.05, max_batch=1, warmup=False,
+                    default_models={"image": ["toy-slow"]}) as c:
+            results = []
+
+            def first():
+                results.append(detect(c, png(100), models="toy-slow"))
+
+            th = threading.Thread(target=first)
+            th.start()
+            assert entered.wait(timeout=3.0)
+            second = detect(c, png(200), models="toy-slow")
+            assert second.status_code == 503
+            assert second.headers.get("retry-after") == "5"
+            gate.set()
+            th.join(timeout=5.0)
+            assert results and results[0].status_code == 200
+    finally:
+        _REGISTRY.pop("toy-slow", None)
+
+
+def test_durable_jobs_restart_recovery_and_cancellation(tmp_path):
+    cal_dir = tmp_path / "cal"
+    jobs_dir = cal_dir / "jobs"
+    jobs_dir.mkdir(parents=True)
+    # Seed a stale running job as if the manager crashed mid-run
+    (jobs_dir / "stalejob1234.json").write_text(json.dumps({
+        "id": "stalejob1234", "kind": "calibrate", "status": "running",
+        "created": "2026-01-01T00:00:00Z", "params": {"models": ["toy-image"]},
+        "progress": {}, "results": {},
+    }))
+    with client(calibration_dir=str(cal_dir)) as c:
+        listed = {j["id"]: j["status"] for j in c.get("/v1/jobs").json()["jobs"]}
+        assert listed["stalejob1234"] == "interrupted"
+        stale = c.get("/v1/jobs/stalejob1234").json()
+        assert stale["status"] == "interrupted" and "restart" in stale["error"].lower()
+        # Cancelling a terminal job returns 409; cancelling an unknown job returns 404
+        assert c.delete("/v1/jobs/stalejob1234").status_code == 409
+        assert c.delete("/v1/jobs/doesnotexist").status_code == 404
+
+
+def test_cross_replica_redis_cache_and_fallback(tmp_path):
+    from forensix.server.manager import ModelManager
+
+    class FakeRedis:
+        def __init__(self):
+            self.store = {}
+            self.fail = False
+
+        def get(self, key):
+            if self.fail:
+                raise RuntimeError("redis down")
+            return self.store.get(key)
+
+        def setex(self, key, ttl, value):
+            if self.fail:
+                raise RuntimeError("redis down")
+            self.store[key] = value.encode("utf-8") if isinstance(value, str) else value
+
+    redis_stub = FakeRedis()
+    cfg = ServerConfig(result_cache_size=0, warmup=False)  # force Redis-only cache to test cross-replica sharing
+    m1 = ModelManager(cfg, redis_client=redis_stub)
+    m2 = ModelManager(cfg, redis_client=redis_stub)
+    img = tmp_path / "a.png"
+    img.write_bytes(png(128))
+
+    pred1, hit1, _ = m1.predict("toy-image", img, "sha-a")
+    assert not hit1 and pred1.fake_prob == pytest.approx(128 / 255)
+    # Replica 2 hits the shared Redis cache without running inference
+    pred2, hit2, _ = m2.predict("toy-image", img, "sha-a")
+    assert hit2 and pred2.fake_prob == pytest.approx(pred1.fake_prob)
+    # Redis outage degrades gracefully without breaking predictions
+    redis_stub.fail = True
+    pred3, hit3, _ = m2.predict("toy-image", img, "sha-a")
+    assert not hit3 and pred3.fake_prob == pytest.approx(pred1.fake_prob)
+
+
+def test_atomic_saves_leave_no_part_files(tmp_path):
+    from forensix.calibration import fit_calibration
+    from forensix.fusion import Member, fit_fusion
+    from forensix.identity.gallery import Gallery
+
+    rng = np.random.default_rng(0)
+    cal_path = tmp_path / "cal.json"
+    fit_calibration("toy-image", rng.uniform(0.7, 1.0, 20), rng.uniform(0.0, 0.3, 20)).save(cal_path)
+    assert cal_path.exists()
+
+    fus_path = tmp_path / "fus.json"
+    scores = np.concatenate([rng.uniform(0.7, 1.0, (20, 1)), rng.uniform(0.0, 0.3, (20, 1))])
+    fit_fusion(scores, np.array([1] * 20 + [0] * 20), [Member("toy-image")]).save(fus_path)
+    assert fus_path.exists()
+
+    gal_path = tmp_path / "gal.npz"
+    g = Gallery("id-face")
+    g.add("alice", np.ones((2, 4), dtype=np.float32), ["a.jpg", "b.jpg"])
+    g.save(gal_path)
+    loaded = Gallery.load(gal_path, model="id-face")
+    assert loaded.names() == ["alice"]
+    assert not list(tmp_path.glob("*.part"))

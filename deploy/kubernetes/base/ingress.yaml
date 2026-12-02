@@ -1,4 +1,6 @@
-# One host: management paths go to the manager, everything else to the inference replicas.
+# One host: detection goes to inference replicas, management paths and the web UI go to the manager.
+# Internal-only endpoints like /metrics are deliberately NOT routed here (Prometheus scrapes pods directly
+# on port 8000), and the root path uses Exact matching so unlisted paths return 404 externally.
 # Set the host, TLS secret and class for your cluster in an overlay. Upload limits must cover
 # dataset ZIPs (see max_dataset_mb).
 apiVersion: networking.k8s.io/v1
@@ -19,6 +21,8 @@ spec:
       http:
         paths:
           - { path: /v1/detect, pathType: Prefix, backend: { service: { name: forensix-inference, port: { name: http } } } }
+          - { path: /health, pathType: Exact, backend: { service: { name: forensix-inference, port: { name: http } } } }
+          - { path: /ready, pathType: Exact, backend: { service: { name: forensix-inference, port: { name: http } } } }
           - { path: /ui, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
           - { path: /v1/datasets, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
           - { path: /v1/calibrations, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
@@ -29,6 +33,8 @@ spec:
           - { path: /v1/stats, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
           - { path: /v1/server, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
           - { path: /v1/benchmarks, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
+          - { path: /v1/telemetry, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
+          - { path: /v1/leaderboard, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
           - { path: /docs, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
           - { path: /openapi.json, pathType: Exact, backend: { service: { name: forensix-manager, port: { name: http } } } }
-          - { path: /, pathType: Prefix, backend: { service: { name: forensix-inference, port: { name: http } } } }
+          - { path: /, pathType: Exact, backend: { service: { name: forensix-manager, port: { name: http } } } }
