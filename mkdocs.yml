@@ -44,6 +44,12 @@ theme:
 hooks:
   - docs/hooks.py   # adds README/LEADERBOARD/benchmarks to the site and fixes links that leave docs/
 
+extra_css:
+  - stylesheets/forensix.css
+
+extra_javascript:
+  - javascripts/forensix-interactive.js
+
 exclude_docs: |
   hooks.py
 

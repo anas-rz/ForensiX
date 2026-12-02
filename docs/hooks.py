@@ -37,7 +37,11 @@ STATIC = ROOT / "forensix" / "server" / "static"
 STUDIO_FILES = {"studio/index.html": "studio/index.html", "studio/engine.js": "studio/engine.js",
                 "studio/studio.js": "studio/studio.js", "studio/studio.css": "studio/studio.css", "style.css": "style.css"}
 SOURCE_OF = {page: repo_file for repo_file, page in ROOT_PAGES.items()}
-LINK = re.compile(r"(!?\[[^\]]*\]\()([^)\s]+)(\))|(<(?:img\s[^>]*?src|source\s[^>]*?srcset)=\")([^\"]+)(\")")
+LINK = re.compile(
+    r"(\[!\[[^\]]*\]\([^)]+\)\]\()([^)\s]+)(\))"
+    r"|(!?\[[^\]]*\]\()([^)\s]+)(\))"
+    r"|(<(?:img\s[^>]*?src|source\s[^>]*?srcset)=\")([^\"]+)(\")"
+)
 FENCE = re.compile(r"^(```|~~~)")
 
 
@@ -63,8 +67,13 @@ def on_page_markdown(markdown, page, config, files):
         if FENCE.match(line.lstrip()):
             fenced = not fenced
         if not fenced:
-            line = LINK.sub(lambda m: m[1] + _target(m[2], here, md_base) + m[3] if m[1]
-                            else m[4] + _target(m[5], here, html_base or ".") + m[6], line)
+            def _sub(m):
+                if m[1] is not None:
+                    return m[1] + _target(m[2], here, md_base) + m[3]
+                if m[4] is not None:
+                    return m[4] + _target(m[5], here, md_base) + m[6]
+                return m[7] + _target(m[8], here, html_base or ".") + m[9]
+            line = LINK.sub(_sub, line)
         out.append(line)
     return "\n".join(out)
 
