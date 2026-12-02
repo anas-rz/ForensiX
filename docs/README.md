@@ -17,12 +17,12 @@ hide:
       </div>
       <h1>Verify truth <span class="fx-serif">before</span> a deepfake costs you everything.</h1>
       <p class="fx-hero-lead">
-        From a <strong>5-second browser shield</strong> to a <strong>court-admissible forensic API</strong> on your own cloud.
+        From a <strong>5-second browser shield</strong> to an <strong>audit-ready forensic API</strong> on your own cloud.
         Zero per-call SaaS tax. Zero biometric data egress. <strong>Zero chance-based guesses</strong> — when evidence is ambiguous, ForensiX tells you <code>unsure</code> and exactly why.
       </p>
       <div class="fx-cta-row">
         <a class="fx-btn fx-btn-primary" href="studio/index.html">Launch Browser Studio →</a>
-        <a class="fx-btn fx-btn-secondary" href="https://colab.research.google.com/github/anas-rz/ForensiX/blob/main/notebooks/ForensiX_Get_Started.ipynb" target="_blank" rel="noopener">Try in Colab (0s Install)</a>
+        <a class="fx-btn fx-btn-secondary" href="https://colab.research.google.com/github/anas-rz/ForensiX/blob/main/notebooks/ForensiX_Get_Started.ipynb" target="_blank" rel="noopener">Try in Colab</a>
         <a class="fx-btn fx-btn-ghost" href="reference/leaderboard/">Leaderboard</a>
       </div>
     </div>
@@ -69,7 +69,7 @@ hide:
     </div>
     <div class="fx-ribbon-item">
       <div class="fx-ribbon-num">0.0%</div>
-      <div class="fx-ribbon-label">Best speech EER on ASVspoof 2019 LA (<code>xlsr-aasist-df</code>)</div>
+      <div class="fx-ribbon-label">Speech EER on an ASVspoof 2019 LA subset</div>
     </div>
     <div class="fx-ribbon-item">
       <div class="fx-ribbon-num">0.989</div>
@@ -77,7 +77,7 @@ hide:
     </div>
     <div class="fx-ribbon-item">
       <div class="fx-ribbon-num">0.4 ms</div>
-      <div class="fx-ribbon-label">KYC PDF structural forgery check (1.000 AUC)</div>
+      <div class="fx-ribbon-label">PDF structural forgery check (1.000 AUC on our 80-file suite)</div>
     </div>
     <div class="fx-ribbon-item">
       <div class="fx-ribbon-num">$0</div>
@@ -89,8 +89,8 @@ hide:
 <!-- ==================== 2. INTERACTIVE 3-TIER VERDICT INSPECTOR ==================== -->
 <section class="fx-section fx-reveal" id="fx-sim">
   <div class="fx-head">
-    <div class="fx-kicker">Interactive Inspector · Authority &amp; Risk Reversal</div>
-    <h2>Decisions you can <span class="fx-serif">defend</span> in boardrooms and courts.</h2>
+    <div class="fx-kicker">Interactive inspector · Policy simulator</div>
+    <h2>Decisions you can <span class="fx-serif">defend</span>, with the evidence attached.</h2>
     <p>Select a real-world attack and toggle policy presets. Watch how ForensiX layers cryptographic proof, calibrated neural detectors, and physics — and explicitly abstains whenever the evidence isn't conclusive.</p>
   </div>
 
@@ -132,7 +132,7 @@ hide:
 <!-- ==================== 3. HORMOZI VALUE EQUATION & GRAND SLAM VALUE STACK ==================== -->
 <section class="fx-section fx-reveal" id="fx-calc">
   <div class="fx-head">
-    <div class="fx-kicker">The Grand Slam Offer · Zero SaaS Tax</div>
+    <div class="fx-kicker">Own your stack · No per-call fees</div>
     <h2>Own the entire stack for <span class="fx-serif">$0</span> in license fees.</h2>
     <p>Commercial deepfake APIs tax every file you check and hold custody of sensitive biometrics. Estimate your annual savings and see every forensic capability included out of the box.</p>
   </div>
@@ -157,10 +157,9 @@ hide:
         </div>
 
         <div class="fx-equation-card">
-          <strong>Engineered around the Value Equation:</strong><br>
-          <strong>Outcome</strong> (defend images, video, voice, live calls &amp; PDFs) ×
-          <strong>Certainty</strong> (41 parity-checked models, 95% CIs, conformal guarantees, zero coin flips) ÷
-          <strong>Time &amp; Effort</strong> (30 s CLI · 5 s Browser Studio · 1-command cloud deploy).
+          <strong>What you get:</strong> images, video, voice, live calls and PDFs covered;
+          95% confidence intervals and calibrated thresholds you set yourself;
+          running in 30 seconds from the CLI, or one command to your own cloud.
         </div>
       </div>
 
@@ -261,7 +260,7 @@ hide:
 <!-- ==================== 5. FOUR ARCHITECTURAL GUARANTEES ==================== -->
 <section class="fx-section fx-reveal">
   <div class="fx-head">
-    <div class="fx-kicker">Radical Honesty · Zero-BS Forensics</div>
+    <div class="fx-kicker">Honest by design</div>
     <h2>Four guarantees no black-box vendor offers.</h2>
     <p>Real forensic authority comes from publishing limits as loudly as breakthroughs.</p>
   </div>
@@ -368,14 +367,15 @@ hide:
   </div>
 
   <div class="fx-card" style="display:flex;flex-direction:column;gap:2rem;">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/architecture-dark.svg">
-      <img alt="ForensiX architecture diagram" src="images/diagrams/architecture-light.svg" width="100%">
-    </picture>
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/lifecycle-dark.svg">
-      <img alt="ForensiX data-to-production lifecycle diagram" src="images/diagrams/lifecycle-light.svg" width="100%">
-    </picture>
+    <!-- #only-light / #only-dark: Material shows the one matching the site's light/dark toggle -->
+    <div>
+      <img alt="ForensiX architecture diagram" src="images/diagrams/architecture-light.svg#only-light" width="100%">
+      <img alt="ForensiX architecture diagram" src="images/diagrams/architecture-dark.svg#only-dark" width="100%">
+    </div>
+    <div>
+      <img alt="ForensiX data-to-production lifecycle diagram" src="images/diagrams/lifecycle-light.svg#only-light" width="100%">
+      <img alt="ForensiX data-to-production lifecycle diagram" src="images/diagrams/lifecycle-dark.svg#only-dark" width="100%">
+    </div>
   </div>
 </section>
 

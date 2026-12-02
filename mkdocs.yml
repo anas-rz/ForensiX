@@ -1,5 +1,5 @@
 site_name: ForensiX
-site_description: "The complete open-source media forensics stack: 41 commercially clean models across images, video, voice, physics, localization, KYC PDFs and C2PA provenance — plus browser-only per-person training, court-admissible dossiers, and zero chance-based verdicts."
+site_description: "The complete open-source media forensics stack: 41 commercially clean models across images, video, voice, physics, localization, KYC PDFs and C2PA provenance — plus browser-only per-person training, signed forensic dossiers, and zero chance-based verdicts."
 site_url: https://anas-rz.github.io/ForensiX/
 repo_url: https://github.com/anas-rz/ForensiX
 repo_name: anas-rz/ForensiX

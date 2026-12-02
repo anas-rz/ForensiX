@@ -1376,3 +1376,84 @@ body {
   .fx-roi-grid,
   .fx-directory { grid-template-columns: 1fr; }
 }
+
+/* ==========================================================================
+   12. LAYOUT FIXES
+   Grid and flex children default to min-width: auto, so long mono text or code
+   pushed the hero artifact and the simulator past the viewport on phones.
+   ========================================================================== */
+
+.fx-hero-grid > *,
+.fx-sim-layout > *,
+.fx-calc-grid > *,
+.fx-role-panel > *,
+.fx-art-row > div,
+.fx-verdict-top > *,
+.fx-code-bar code {
+  min-width: 0;
+}
+
+.fx-art-name,
+.fx-art-tier {
+  overflow-wrap: anywhere;
+}
+
+/* Section labels: one line on desktop; on phones they wrap as a rounded box, not a pill */
+.fx-kicker {
+  font-size: 0.66rem;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+  max-width: 100%;
+}
+
+/* The landing page is its own layout: no Material edit button or page title chrome */
+.md-content:has(.fx-landing) .md-content__button {
+  display: none;
+}
+
+/* Hero buttons stay on one row on desktop */
+.fx-hero .fx-cta-row .fx-btn {
+  padding: 12px 18px;
+}
+
+.fx-hero .fx-cta-row .fx-btn-ghost {
+  padding: 12px 8px;
+}
+
+@media (max-width: 640px) {
+  .fx-kicker {
+    border-radius: 12px;
+    flex-wrap: wrap;
+  }
+  .fx-hero .fx-cta-row .fx-btn {
+    flex: 1 1 100%;
+  }
+  .fx-hero .fx-cta-row .fx-btn-ghost {
+    flex: 0 0 auto;
+  }
+  .fx-art-row {
+    flex-wrap: wrap;
+  }
+  .fx-code-bar {
+    flex-wrap: wrap;
+  }
+  .fx-ribbon {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Hero artifact: keep tier labels to one or two lines */
+.fx-art-tier {
+  font-size: 0.62rem;
+  letter-spacing: 0.02em;
+}
+
+/* Tables: Material's 0.64rem table text, with code shrunk again inside it, read too small */
+.md-typeset table:not([class]) {
+  font-size: 0.74rem;
+}
+
+.md-typeset table:not([class]) code {
+  font-size: 0.9em;
+  white-space: nowrap;   /* model names like id-motion shouldn't break at the hyphen */
+}
