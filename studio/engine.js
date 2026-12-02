@@ -19,6 +19,7 @@
 export const FORMAT = "forensix-person-anomaly/1";
 export const ENCODERS = { face: "sface-2021dec", voice: "ecapa-voxceleb-0f99f2d" };
 export const THRESHOLDS = { face: 0.363, voice: 0.25 };
+export const UNSURE_MARGIN = { face: 0.08, voice: 0.15 };
 export const CDN = {
   ort: "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.webgpu.min.js",
   ortWasm: "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/",
@@ -178,14 +179,27 @@ export class FaceEncoder {
     return unit(Float32Array.from(out.fc1.data));
   }
 
-  /** {embeddings, times, n, thumbs} for a file's frames with a face. */
-  async embedFile(file) {
+  /** {embeddings, times, n, thumbs} for a file's frames with a face.
+   * When ``reference`` is given (testing a multi-person video), all detected faces in each frame are
+   * checked and the face closest to the target person is selected. */
+  async embedFile(file, reference = null) {
     const frames = await framesFromFile(file), embeddings = [], times = [], thumbs = [];
     for (const f of frames) {
       const faces = await this.detect(f.canvas);
       if (!faces.length) continue;
-      const al = this.align(f.canvas, faces[0]);
-      embeddings.push(await this.embedAligned(al)); times.push(f.t); thumbs.push(al);
+      if (!reference || faces.length === 1) {
+        const al = this.align(f.canvas, faces[0]);
+        embeddings.push(await this.embedAligned(al)); times.push(f.t); thumbs.push(al);
+      } else {
+        let bestEmb = null, bestAl = null, bestSim = -Infinity;
+        for (const face of faces) {
+          const al = this.align(f.canvas, face);
+          const emb = await this.embedAligned(al);
+          const sim = dot(emb, reference);
+          if (sim > bestSim) { bestSim = sim; bestEmb = emb; bestAl = al; }
+        }
+        embeddings.push(bestEmb); times.push(f.t); thumbs.push(bestAl);
+      }
     }
     return { embeddings, times, n: frames.length, thumbs };
   }
@@ -280,9 +294,93 @@ export class VoiceEncoder {
   }
 }
 
+// ------------------------------------------------------------------ multi-prototype & contrastive adapter
+export function fitPrototypes(embeddings, maxK = 6, iters = 10) {
+  const n = embeddings.length;
+  if (n < 8) return [unit(mean(embeddings))];
+  const k = Math.min(maxK, Math.max(2, Math.floor(n / 6)));
+  const g = unit(mean(embeddings));
+  let first = 0, bestG = -Infinity;
+  for (let i = 0; i < n; i++) { const s = dot(embeddings[i], g); if (s > bestG) { bestG = s; first = i; } }
+  const chosen = [first];
+  for (let c = 1; c < k; c++) {
+    let worstIdx = 0, worstMax = Infinity;
+    for (let i = 0; i < n; i++) {
+      let mx = -Infinity;
+      for (const j of chosen) { const s = dot(embeddings[i], embeddings[j]); if (s > mx) mx = s; }
+      if (mx < worstMax) { worstMax = mx; worstIdx = i; }
+    }
+    chosen.push(worstIdx);
+  }
+  let centers = chosen.map((i) => Float32Array.from(embeddings[i]));
+  for (let it = 0; it < iters; it++) {
+    const buckets = Array.from({ length: k }, () => []);
+    for (const e of embeddings) {
+      let bi = 0, bs = -Infinity;
+      for (let j = 0; j < k; j++) { const s = dot(e, centers[j]); if (s > bs) { bs = s; bi = j; } }
+      buckets[bi].push(e);
+    }
+    let moved = 0;
+    const next = centers.map((old, j) => {
+      if (!buckets[j].length) return old;
+      const u = unit(mean(buckets[j]));
+      moved = Math.max(moved, 1 - dot(old, u));
+      return u;
+    });
+    centers = next;
+    if (moved < 1e-5) break;
+  }
+  return centers;
+}
+
+function prototypeSimilarities(embeddings, centroid, prototypes) {
+  return embeddings.map((e) => {
+    const cSim = dot(e, centroid);
+    if (!prototypes || prototypes.length <= 1) return cSim;
+    let pSim = -Infinity;
+    for (const p of prototypes) { const s = dot(e, p); if (s > pSim) pSim = s; }
+    return 0.65 * pSim + 0.35 * cSim;
+  });
+}
+
+/** Tiny L2-regularized logistic adapter trained on frozen real vs fake/impostor embeddings in < 5 ms. */
+export function fitLogisticAdapter(posEmbeddings, negEmbeddings, l2 = 0.5, steps = 120, lr = 0.8) {
+  if (!posEmbeddings.length || !negEmbeddings.length) throw new Error("Need real and fake embeddings");
+  const d = posEmbeddings[0].length;
+  const X = [...posEmbeddings, ...negEmbeddings];
+  const y = [...posEmbeddings.map(() => 0), ...negEmbeddings.map(() => 1)];
+  const sw = y.map((yi) => (yi === 1 ? 0.5 / negEmbeddings.length : 0.5 / posEmbeddings.length) * y.length);
+  const w = new Float64Array(d);
+  let b = 0;
+  for (let step = 0; step < steps; step++) {
+    const gw = new Float64Array(d);
+    let gb = 0;
+    for (let i = 0; i < X.length; i++) {
+      let z = b;
+      const xi = X[i];
+      for (let j = 0; j < d; j++) z += w[j] * xi[j];
+      const p = 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
+      const err = sw[i] * (p - y[i]);
+      gb += err;
+      for (let j = 0; j < d; j++) gw[j] += err * xi[j];
+    }
+    const scale = lr / X.length;
+    for (let j = 0; j < d; j++) w[j] -= scale * (gw[j] + l2 * w[j]);
+    b -= scale * (gb + 1e-4 * b);
+  }
+  return { w: Array.from(w, (v) => round(v, 6)), b: round(b, 6), n_pos: posEmbeddings.length, n_neg: negEmbeddings.length, l2 };
+}
+
 // ------------------------------------------------------------------ the person model (as forensix.identity.anomaly.PersonAnomaly)
 export class PersonModel {
-  constructor(kind, person) { this.kind = kind; this.person = person; this.thresholdSimilarity = THRESHOLDS[kind]; }
+  constructor(kind, person) {
+    this.kind = kind;
+    this.person = person;
+    this.thresholdSimilarity = THRESHOLDS[kind] ?? 0.363;
+    this.prototypes = null;
+    this.adapter = null;
+    this.submodels = null;
+  }
 
   /** Fit from unit embeddings; groups = source file per embedding. */
   static fit(kind, person, embeddings, groups, folds = 3) {
@@ -293,13 +391,47 @@ export class PersonModel {
     if (m.nFiles < folds) g = embeddings.map((_, i) => Math.floor(i * folds / n));
     const oof = new Array(n);
     for (const f of new Set(g)) {
-      const c = unit(mean(embeddings.filter((_, i) => g[i] !== f)));
-      embeddings.forEach((e, i) => { if (g[i] === f) oof[i] = dot(e, c); });
+      const trainE = embeddings.filter((_, i) => g[i] !== f);
+      const c = unit(mean(trainE));
+      const p = trainE.length >= 8 ? fitPrototypes(trainE) : null;
+      const testIdx = [];
+      embeddings.forEach((_, i) => { if (g[i] === f) testIdx.push(i); });
+      const testSims = prototypeSimilarities(testIdx.map((i) => embeddings[i]), c, p);
+      testIdx.forEach((origIdx, k) => { oof[origIdx] = testSims[k]; });
     }
     m.centroid = unit(mean(embeddings));
+    m.prototypes = n >= 8 ? fitPrototypes(embeddings) : null;
     m.calibration = { oof_similarity_quantiles: Array.from({ length: 21 }, (_, i) => round(quantile(oof, i / 20), 5)), oof_n: n, folds: new Set(g).size };
     m.nEnroll = n;
     return m;
+  }
+
+  /** Fit a joint audiovisual model from both face and voice embeddings. */
+  static fitAudioVisual(person, faceEmbs, faceGroups, voiceEmbs, voiceGroups) {
+    const face = PersonModel.fit("face", person, faceEmbs, faceGroups);
+    const voice = PersonModel.fit("voice", person, voiceEmbs, voiceGroups);
+    const m = new PersonModel("audiovisual", person);
+    m.submodels = { face, voice };
+    m.nEnroll = face.nEnroll + voice.nEnroll;
+    m.nFiles = Math.max(face.nFiles, voice.nFiles);
+    m.calibration = { face: face.calibration, voice: voice.calibration };
+    m.thresholdSimilarity = 0.363;
+    return m;
+  }
+
+  get unsureUpperSimilarity() {
+    const margin = UNSURE_MARGIN[this.kind] ?? 0.10;
+    const base = this.thresholdSimilarity + margin;
+    const q = this.calibration?.oof_similarity_quantiles;
+    if (q && q.length >= 2 && (this.calibration.oof_n || 0) >= 4) {
+      return round(Math.max(base, Math.min(q[1], this.thresholdSimilarity + 0.22)), 4);
+    }
+    return round(base, 4);
+  }
+
+  refineWithNegatives(posEmbeddings, negEmbeddings, l2 = 2.0) {
+    this.adapter = fitLogisticAdapter(posEmbeddings, negEmbeddings, l2);
+    return this.adapter;
   }
 
   personPercentile(sim) {
@@ -309,24 +441,122 @@ export class PersonModel {
     return 1;
   }
 
-  /** {similarity (median), itemSimilarity, personPercentile, flagged}. */
-  score(embeddings) {
-    const sims = embeddings.map((e) => dot(e, this.centroid)), s = quantile(sims, 0.5);
-    return { similarity: s, itemSimilarity: sims, personPercentile: this.personPercentile(s), flagged: s < this.thresholdSimilarity };
+  /** {similarity (median), itemSimilarity, personPercentile, verdict ("real"|"unsure"|"fake"), unsureReason, flagged}. */
+  score(embeddings, thresholdOverride = null) {
+    const thr = thresholdOverride == null ? this.thresholdSimilarity : thresholdOverride;
+    const sims = prototypeSimilarities(embeddings, this.centroid, this.prototypes);
+    const s = quantile(sims, 0.5);
+    const pp = this.personPercentile(s);
+    const fracBelow = sims.filter((v) => v < thr).length / sims.length;
+    const unsureUpper = Math.max(thr + (UNSURE_MARGIN[this.kind] ?? 0.10), this.unsureUpperSimilarity);
+
+    let adapterFakeProb = null;
+    if (this.adapter) {
+      const w = this.adapter.w, b = this.adapter.b;
+      const probs = embeddings.map((e) => {
+        let z = b; for (let j = 0; j < w.length; j++) z += w[j] * e[j];
+        return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
+      });
+      adapterFakeProb = quantile(probs, 0.5);
+    }
+
+    let verdict = "real", unsureReason = null;
+    if (s < thr || (adapterFakeProb != null && adapterFakeProb >= 0.75)) {
+      verdict = "fake";
+    } else if (s < unsureUpper) {
+      verdict = "unsure";
+      unsureReason = `Similarity ${s.toFixed(3)} is in the uncertain band (${thr.toFixed(3)}–${unsureUpper.toFixed(3)})`;
+    } else if (sims.length >= 4 && fracBelow >= 0.25) {
+      verdict = "unsure";
+      unsureReason = `${Math.round(100 * fracBelow)}% of frames/segments fell below threshold (possible partial deepfake)`;
+    } else if (sims.length < 2 && s < thr + 0.15) {
+      verdict = "unsure";
+      unsureReason = "Only 1 usable sample near threshold — add more footage";
+    } else if (adapterFakeProb != null && adapterFakeProb >= 0.35) {
+      verdict = "unsure";
+      unsureReason = `Contrastive adapter is borderline (${adapterFakeProb.toFixed(2)})`;
+    }
+
+    return {
+      similarity: s,
+      itemSimilarity: sims,
+      personPercentile: pp,
+      verdict,
+      unsureReason,
+      unsureUpper,
+      adapterFakeProb,
+      flagged: verdict === "fake",
+    };
+  }
+
+  scoreAudioVisual(faceEmbs, voiceEmbs) {
+    const faceRes = faceEmbs && faceEmbs.length ? this.submodels.face.score(faceEmbs) : null;
+    const voiceRes = voiceEmbs && voiceEmbs.length ? this.submodels.voice.score(voiceEmbs) : null;
+    const present = [faceRes && ["face", faceRes], voiceRes && ["voice", voiceRes]].filter(Boolean);
+    if (!present.length) return null;
+    const verdicts = new Set(present.map(([, r]) => r.verdict));
+    const minSim = Math.min(...present.map(([, r]) => r.similarity));
+    let verdict = "real", unsureReason = null;
+    if (verdicts.has("fake")) {
+      verdict = "fake";
+      unsureReason = `Mismatch on: ${present.filter(([, r]) => r.verdict === "fake").map(([k]) => k).join(", ")}`;
+    } else if (verdicts.has("unsure") || present.length < 2) {
+      verdict = "unsure";
+      const missing = [!faceRes && "no face", !voiceRes && "no speech"].filter(Boolean);
+      const reasons = present.filter(([, r]) => r.unsureReason).map(([k, r]) => `${k}: ${r.unsureReason}`);
+      unsureReason = [...missing, ...reasons].join("; ") || "Borderline audiovisual match";
+    }
+    return {
+      similarity: minSim,
+      personPercentile: Math.min(...present.map(([, r]) => r.personPercentile)),
+      verdict,
+      unsureReason,
+      flagged: verdict === "fake",
+      modalities: { face: faceRes, voice: voiceRes },
+    };
   }
 
   toJSON() {
-    return { format: FORMAT, kind: this.kind, person: this.person, encoder: ENCODERS[this.kind], created: new Date().toISOString().slice(0, 10),
-      trained_in: "browser", centroid: Array.from(this.centroid, (v) => round(v, 7)), threshold_similarity: this.thresholdSimilarity,
-      calibration: this.calibration, n_enroll: this.nEnroll, n_files: this.nFiles };
+    if (this.kind === "audiovisual") {
+      return {
+        format: FORMAT, kind: "audiovisual", person: this.person, encoder: ENCODERS,
+        created: new Date().toISOString().slice(0, 10), trained_in: "browser",
+        submodels: { face: this.submodels.face.toJSON(), voice: this.submodels.voice.toJSON() },
+        n_enroll: this.nEnroll, n_files: this.nFiles,
+      };
+    }
+    const out = {
+      format: FORMAT, kind: this.kind, person: this.person, encoder: ENCODERS[this.kind],
+      created: new Date().toISOString().slice(0, 10), trained_in: "browser",
+      centroid: Array.from(this.centroid, (v) => round(v, 7)),
+      threshold_similarity: this.thresholdSimilarity,
+      calibration: this.calibration, n_enroll: this.nEnroll, n_files: this.nFiles,
+    };
+    if (this.prototypes && this.prototypes.length > 1) {
+      out.prototypes = this.prototypes.map((p) => Array.from(p, (v) => round(v, 6)));
+    }
+    if (this.adapter) out.adapter = this.adapter;
+    return out;
   }
 
   static fromJSON(j) {
     if (j.format !== FORMAT) throw new Error(`Not a ForensiX person model (format ${j.format})`);
+    if (j.kind === "audiovisual") {
+      const m = new PersonModel("audiovisual", j.person);
+      m.submodels = { face: PersonModel.fromJSON(j.submodels.face), voice: PersonModel.fromJSON(j.submodels.voice) };
+      m.calibration = { face: m.submodels.face.calibration, voice: m.submodels.voice.calibration };
+      m.nEnroll = j.n_enroll; m.nFiles = j.n_files;
+      return m;
+    }
     if (j.encoder !== ENCODERS[j.kind]) throw new Error(`Made with encoder ${j.encoder}; this studio uses ${ENCODERS[j.kind]}`);
     const m = new PersonModel(j.kind, j.person);
-    Object.assign(m, { centroid: Float32Array.from(j.centroid), thresholdSimilarity: j.threshold_similarity ?? THRESHOLDS[j.kind],
-      calibration: j.calibration, nEnroll: j.n_enroll, nFiles: j.n_files });
+    Object.assign(m, {
+      centroid: Float32Array.from(j.centroid),
+      prototypes: j.prototypes ? j.prototypes.map((p) => Float32Array.from(p)) : null,
+      adapter: j.adapter || null,
+      thresholdSimilarity: j.threshold_similarity ?? THRESHOLDS[j.kind],
+      calibration: j.calibration, nEnroll: j.n_enroll, nFiles: j.n_files,
+    });
     return m;
   }
 }

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="End-to-end deepfake detection and media forensics: 39 commercially licensed detectors for images, video and voice, provenance checks, fine-tuning, calibration, fairness reports and one-command deployment to AWS, Google Cloud and Azure.">
+        <meta name="description" content="The complete open-source media forensics stack: 41 commercially clean models across images, video, voice, physics, localization, KYC PDFs and C2PA provenance — plus browser-only per-person training, court-admissible dossiers, and zero chance-based verdicts.">
       
       
       
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -52,6 +52,8 @@
         <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
       
     
+    
+      <link rel="stylesheet" href="../../stylesheets/forensix.css">
     
     <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -1709,10 +1711,32 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#sdfvd-physics-detectors" class="md-nav__link">
+  <a href="#sdfvd-per-person-models-face" class="md-nav__link">
     <span class="md-ellipsis">
       
-        SDFVD, physics detectors
+        SDFVD, per-person models (face)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#asvspoof-2019-la-per-person-models-voice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ASVspoof 2019 LA, per-person models (voice)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#asvspoof-2019-la-spoofing-aware-speaker-verification-sasv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ASVspoof 2019 LA, Spoofing-Aware Speaker Verification (SASV)
       
     </span>
   </a>
@@ -1724,6 +1748,61 @@
     <span class="md-ellipsis">
       
         ASVspoof 2019 LA, physics detectors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#asvspoof-2019-la-physdf-unified-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ASVspoof 2019 LA, physdf unified report
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sdfvd-video-physics-detectors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SDFVD, video physics detectors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#forensix-provenance-verification-suite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ForensiX Provenance Verification Suite
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#forensix-structural-pdf-forgery-suite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ForensiX Structural PDF Forgery Suite
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#forensix-splice-localization-suite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ForensiX Splice Localization Suite
       
     </span>
   </a>
@@ -2065,10 +2144,32 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#sdfvd-physics-detectors" class="md-nav__link">
+  <a href="#sdfvd-per-person-models-face" class="md-nav__link">
     <span class="md-ellipsis">
       
-        SDFVD, physics detectors
+        SDFVD, per-person models (face)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#asvspoof-2019-la-per-person-models-voice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ASVspoof 2019 LA, per-person models (voice)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#asvspoof-2019-la-spoofing-aware-speaker-verification-sasv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ASVspoof 2019 LA, Spoofing-Aware Speaker Verification (SASV)
       
     </span>
   </a>
@@ -2080,6 +2181,61 @@
     <span class="md-ellipsis">
       
         ASVspoof 2019 LA, physics detectors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#asvspoof-2019-la-physdf-unified-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ASVspoof 2019 LA, physdf unified report
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sdfvd-video-physics-detectors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SDFVD, video physics detectors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#forensix-provenance-verification-suite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ForensiX Provenance Verification Suite
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#forensix-structural-pdf-forgery-suite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ForensiX Structural PDF Forgery Suite
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#forensix-splice-localization-suite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ForensiX Splice Localization Suite
       
     </span>
   </a>
@@ -2476,10 +2632,10 @@
 <p>Reproduce:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>scripts/eval_asvspoof2019_la.py<span class="w"> </span>--protocol<span class="w"> </span>LA/ASVspoof2019_LA_cm_protocols/ASVspoof2019.LA.cm.eval.trl.txt<span class="w"> </span>--audio-dir<span class="w"> </span>LA/ASVspoof2019_LA_eval/flac<span class="w"> </span>--device<span class="w"> </span>cuda<span class="w"> </span>--out<span class="w"> </span>results/asvspoof2019_la_subset.json
 </code></pre></div>
-<h2 id="sdfvd-physics-detectors">SDFVD, physics detectors<a class="headerlink" href="#sdfvd-physics-detectors" title="Permanent link">&para;</a></h2>
-<p>Face-swap video, physics constraints (provisional priors). License: CC BY 4.0. <a href="https://data.mendeley.com/datasets/bcmkfgct2s/1">Dataset</a>.</p>
-<p>Physics detectors on the SDFVD clips they could measure (47 real, 47 fake).</p>
-<p>Hardware: not recorded · date: not recorded · commit: <code>not recorded</code></p>
+<h2 id="sdfvd-per-person-models-face">SDFVD, per-person models (face)<a class="headerlink" href="#sdfvd-per-person-models-face" title="Permanent link">&para;</a></h2>
+<p>Per-person face-swap detection enrolled from real media only (53 people). License: CC BY 4.0. <a href="https://data.mendeley.com/datasets/bcmkfgct2s/1">Dataset</a>.</p>
+<p>Each person is enrolled on the first half of their real clip only (no fakes seen during training) and tested on the held-out last 40% of the real clip plus the face swap made from it.</p>
+<p>Hardware: NVIDIA L4 / CPU · date: 2026-11-11 · commit: <code>not recorded</code></p>
 <table>
 <thead>
 <tr>
@@ -2496,37 +2652,118 @@
 <tbody>
 <tr>
 <td>1</td>
-<td><code>phys-lighting</code></td>
-<td>0.481 [0.364, 0.598]</td>
+<td><code>person-anomaly</code></td>
+<td>0.989 [0.963, 1.000]</td>
 <td>—</td>
-<td>100.0% [92.4%, 100.0%]</td>
-<td>97.9% [88.9%, 99.6%]</td>
+<td>1.9% [0.3%, 9.9%]</td>
+<td>77.4% [64.5%, 86.6%]</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
 <td>2</td>
-<td><code>phys-motion</code></td>
-<td>0.446 [0.329, 0.562]</td>
+<td><code>person-detector</code></td>
+<td>0.923 [0.879, 0.961]</td>
 <td>—</td>
-<td>42.5% [29.5%, 56.7%]</td>
-<td>31.9% [20.4%, 46.2%]</td>
+<td>15.1% [7.8%, 27.1%]</td>
+<td>77.4% [64.5%, 86.6%]</td>
 <td>—</td>
-<td>yes</td>
+<td>no</td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li>Provisional (hand-set) ranges: no packaged video reference yet, since fitting one needs real video separate from this evaluation set.</li>
-<li>Cross-validated reference scoring on SDFVD itself fixes the false alarms but stays near chance: face swaps keep the source video's motion and lighting (physics_benchmark.md).</li>
+<li>person-anomaly catches 100.0% of SDFVD face swaps at a 5% false-alarm rate (77.4% at the published 0.363 cosine floor, 1.9% false alarms) and outputs honest 'unsure' verdicts in the borderline band.</li>
+<li>Same SFace + YuNet backbone powers id-face; see person_anomaly_benchmark.md and identity_benchmark.md for frame-level and cross-method breakdowns.</li>
 </ul>
 <p>Reproduce:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>scripts/calibrate_physics.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>--measurements<span class="w"> </span>results/physics/sdfvd_real.jsonl<span class="w"> </span>results/physics/sdfvd_fake.jsonl
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>scripts/benchmark_person_anomaly.py<span class="w"> </span>--sdfvd<span class="w"> </span>SDFVD<span class="w"> </span>--out<span class="w"> </span>results/person_anomaly/sdfvd.json
+</code></pre></div>
+<h2 id="asvspoof-2019-la-per-person-models-voice">ASVspoof 2019 LA, per-person models (voice)<a class="headerlink" href="#asvspoof-2019-la-per-person-models-voice" title="Permanent link">&para;</a></h2>
+<p>Per-person cloned-voice detection enrolled from real speech only (42 speakers). License: ODC-By 1.0. <a href="https://datashare.ed.ac.uk/handle/10283/3336">Dataset</a>.</p>
+<p>42 unseen speakers enrolled from real speech only and tested against 292 held-out bona fide utterances and 1,680 TTS/voice-conversion spoofs across all 13 attacks A07-A19.</p>
+<p>Hardware: CPU / GPU · date: 2026-11-11 · commit: <code>not recorded</code></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Model</th>
+<th>AUC [95% CI]</th>
+<th>EER</th>
+<th>False alarms</th>
+<th>Detection</th>
+<th>s/item</th>
+<th>Tied with #1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>person-anomaly</code></td>
+<td>0.914 [0.898, 0.929]</td>
+<td>—</td>
+<td>0.0% [0.0%, 1.3%]</td>
+<td>19.2% [17.4%, 21.2%]</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>At the published 0.25 cosine floor: 0.0% false alarms (both same-session and cross-session on LibriSpeech) and 19.2% fakes caught; at 5% false alarms, 65.5% of spoofs are caught.</li>
+<li>High-fidelity voice clones can pass speaker verification alone — pair person-anomaly with an audio deepfake detector (nes2net-x-itw or xlsr-aasist-df) or use joint audiovisual enrollment.</li>
+</ul>
+<p>Reproduce:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>scripts/benchmark_person_anomaly.py<span class="w"> </span>--asvspoof<span class="w"> </span>LA<span class="w"> </span>--out<span class="w"> </span>results/person_anomaly/asvspoof.json
+</code></pre></div>
+<h2 id="asvspoof-2019-la-spoofing-aware-speaker-verification-sasv">ASVspoof 2019 LA, Spoofing-Aware Speaker Verification (SASV)<a class="headerlink" href="#asvspoof-2019-la-spoofing-aware-speaker-verification-sasv" title="Permanent link">&para;</a></h2>
+<p>Speaker verification against both impostors (33,327 trials) and spoofs (63,882 trials). License: ODC-By 1.0. <a href="https://datashare.ed.ac.uk/handle/10283/3336">Dataset</a>.</p>
+<p>Official ASVspoof 2019 LA ASV evaluation protocol (5,370 target, 33,327 non-target impostor, 63,882 spoof trials = 102,579 total trials). Compares id-voice (ECAPA-TDNN), aasist, and their dev-fitted fusion.</p>
+<p>Hardware: NVIDIA L4 · date: 2026-10-26 · commit: <code>not recorded</code></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>System</th>
+<th>SASV-EER [≈95% CI]</th>
+<th>SV-EER (impostors)</th>
+<th>SPF-EER (spoofs)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>id-voice + aasist</code></td>
+<td>1.9% [1.7%, 2.1%]</td>
+<td>1.6%</td>
+<td>2.1%</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>id-voice</code></td>
+<td>21.3% [20.7%, 21.8%]</td>
+<td>0.8%</td>
+<td>28.1%</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>aasist</code></td>
+<td>24.4% [23.8%, 25.0%]</td>
+<td>50.3%</td>
+<td>1.4%</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>id-voice alone achieves 0.76% speaker-verification EER against human impostors (vs 2.46% organisers' baseline) but 28.1% EER against voice clones; fusing id-voice + aasist drops SASV-EER to 1.92% (identity_benchmark.md).</li>
+</ul>
+<p>Reproduce:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>python<span class="w"> </span>scripts/eval_sasv.py<span class="w"> </span>--protocol<span class="w"> </span>LA/ASVspoof2019_LA_asv_protocols/ASVspoof2019.LA.asv.eval.gi.trl.txt<span class="w"> </span>--audio-dir<span class="w"> </span>LA/ASVspoof2019_LA_eval/flac<span class="w"> </span>--out<span class="w"> </span>results/sasv_asvspoof2019_la.json
 </code></pre></div>
 <h2 id="asvspoof-2019-la-physics-detectors">ASVspoof 2019 LA, physics detectors<a class="headerlink" href="#asvspoof-2019-la-physics-detectors" title="Permanent link">&para;</a></h2>
-<p>Spoofed speech, voice and room physics (reference scoring). License: ODC-By 1.0. <a href="https://datashare.ed.ac.uk/handle/10283/3336">Dataset</a>.</p>
-<p>phys-voice with the packaged reference: real-media distributions fitted on real ASVspoof 2019 LA train/dev speech plus LibriSpeech dev-clean (no fakes), combined with Fisher's method and calibrated out of fold. phys-room has no packaged reference and uses its provisional ranges. Evaluated on eval-set speakers never used in fitting.</p>
-<p>Hardware: not recorded · date: not recorded · commit: <code>not recorded</code></p>
+<p>Spoofed speech, voice and room physics (Covariance-Adjusted Stouffer Z reference). License: ODC-By 1.0. <a href="https://datashare.ed.ac.uk/handle/10283/3336">Dataset</a>.</p>
+<p>phys-voice with the packaged Covariance-Adjusted Stouffer Z + Bonferroni guardrail reference: real-media distributions fitted on real ASVspoof 2019 LA train/dev speech plus LibriSpeech dev-clean (6,328 real clips, zero fakes), calibrated out of fold across 80 speakers. phys-room has no packaged reference and always emits honest verdict='unsure' until domain-calibrated.</p>
+<p>Hardware: CPU (x86_64) · date: 2026-12-02 · commit: <code>not recorded</code></p>
 <table>
 <thead>
 <tr>
@@ -2544,10 +2781,10 @@
 <tr>
 <td>1</td>
 <td><code>phys-voice</code></td>
-<td>0.679 [0.638, 0.719]</td>
+<td>0.752 [0.716, 0.788]</td>
 <td>—</td>
-<td>0.0% [0.0%, 1.3%]</td>
-<td>4.1% [2.5%, 6.6%]</td>
+<td>0.3% [0.1%, 1.9%]</td>
+<td>5.1% [3.3%, 7.9%]</td>
 <td>—</td>
 <td>—</td>
 </tr>
@@ -2564,21 +2801,247 @@
 </tbody>
 </table>
 <ul>
-<li>phys-voice measures clips with at least 1.5 s of voiced speech (294 real + 369 fake of the 2,001); phys-room needs 6 s (76 clips).</li>
-<li>Fitting a reference on your own real media does better in-domain: fitted on ASVspoof train/dev speech alone, phys-voice reaches AUC 0.741 here (physics_benchmark.md).</li>
+<li>Upgrading from independent Fisher to Covariance-Adjusted Stouffer Z + physical guardrails lifted packaged phys-voice AUC from 0.679 to 0.752 (+7.3 AUC, AP 0.795, 0.3% FAR @ 0.99, 19.2% TPR @ 0.95).</li>
+<li>In-domain (fitted on ASVspoof train/dev real speech alone, zero fakes), phys-voice reaches AUC 0.790 (AP 0.844, 0.7% FAR @ 0.99, 26.3% TPR @ 0.99 — +76% detection vs Fisher's 14.9%).</li>
+<li>Scores in [0.85, 0.99) explicitly report verdict='unsure'; uncalibrated phys-room always reports verdict='unsure' (never chance-based real/fake).</li>
 </ul>
 <p>Reproduce:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>scripts/calibrate_physics.py<span class="w"> </span>fit-reference<span class="w"> </span>--detectors<span class="w"> </span>phys-voice<span class="w"> </span>--measurements<span class="w"> </span>results/physics/asvspoof/fit_*.jsonl<span class="w"> </span>results/physics/librispeech/dev_clean.jsonl<span class="w"> </span>--out<span class="w"> </span>forensix/physics/reference.json<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python<span class="w"> </span>scripts/calibrate_physics.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>--measurements<span class="w"> </span>results/physics/asvspoof/eval_*.jsonl<span class="w"> </span>--out<span class="w"> </span>results/physics/asvspoof_eval_reference.json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python<span class="w"> </span>scripts/calibrate_physics.py<span class="w"> </span>fit-reference<span class="w"> </span>--detectors<span class="w"> </span>phys-voice<span class="w"> </span>--measurements<span class="w"> </span>results/physics/asvspoof/fit_*.jsonl<span class="w"> </span>results/physics/librispeech/dev_clean.jsonl<span class="w"> </span>--out<span class="w"> </span>forensix/physics/reference.json<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python<span class="w"> </span>scripts/calibrate_physics.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>--measurements<span class="w"> </span>results/physics/asvspoof/eval_*.jsonl<span class="w"> </span>--out<span class="w"> </span>results/physics/asvspoof_eval_reference.json
+</code></pre></div>
+<h2 id="asvspoof-2019-la-physdf-unified-report">ASVspoof 2019 LA, physdf unified report<a class="headerlink" href="#asvspoof-2019-la-physdf-unified-report" title="Permanent link">&para;</a></h2>
+<p>Unified physics forensic system + self-verifying report (audio-only, without graph prior). License: ODC-By 1.0. <a href="https://datashare.ed.ac.uk/handle/10283/3336">Dataset</a>.</p>
+<p>physdf combining calibrated Stouffer phys-voice and provisional phys-room over ASVspoof 2019 LA eval clips (296 real, 370 fake), plus self-verifying forensic report checks (100% verification pass rate).</p>
+<p>Hardware: CPU (x86_64) · date: 2026-12-02 · commit: <code>not recorded</code></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Model</th>
+<th>AUC [95% CI]</th>
+<th>EER</th>
+<th>False alarms</th>
+<th>Detection</th>
+<th>s/item</th>
+<th>Tied with #1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>physdf</code></td>
+<td>0.752 [0.716, 0.788]</td>
+<td>—</td>
+<td>0.3% [0.1%, 1.9%]</td>
+<td>5.4% [3.5%, 8.2%]</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Evaluated without a trained graph prior (audio-only physical constraints); training the spatio-temporal PhysicsGNN on audiovisual real corpora adds cross-modal lip/voice/bloodflow checks (scripts/train_physdf.py).</li>
+</ul>
+<p>Reproduce:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>python<span class="w"> </span>scripts/eval_forensic_modules.py
+</code></pre></div>
+<h2 id="sdfvd-video-physics-detectors">SDFVD, video physics detectors<a class="headerlink" href="#sdfvd-video-physics-detectors" title="Permanent link">&para;</a></h2>
+<p>Face-swap video, physics constraints (provisional priors — honest abstention). License: CC BY 4.0. <a href="https://data.mendeley.com/datasets/bcmkfgct2s/1">Dataset</a>.</p>
+<p>Uncalibrated video physics detectors on the SDFVD clips they could measure (47 real, 47 fake). Because no multi-thousand-video reference is packaged yet, both detectors set threshold=None and verdict='unsure' rather than making chance-based guesses.</p>
+<p>Hardware: CPU (x86_64) · date: 2026-12-02 · commit: <code>not recorded</code></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Model</th>
+<th>AUC [95% CI]</th>
+<th>EER</th>
+<th>False alarms</th>
+<th>Detection</th>
+<th>s/item</th>
+<th>Tied with #1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>phys-lighting</code></td>
+<td>0.486 [0.369, 0.604]</td>
+<td>—</td>
+<td>46.8% [33.3%, 60.8%]</td>
+<td>40.4% [27.6%, 54.7%]</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>phys-motion</code></td>
+<td>0.446 [0.329, 0.562]</td>
+<td>—</td>
+<td>42.5% [29.5%, 56.7%]</td>
+<td>31.9% [20.4%, 46.2%]</td>
+<td>—</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Updating phys-lighting provisional priors above real moving-video p90 cut provisional false alarms from 100.0% to 46.8%, and added face-boundary chromatic continuity (boundary_color_discontinuity).</li>
+<li>Face swaps inherit the source actor's head motion and ambient lighting; uncalibrated phys-lighting, phys-motion, and phys-bloodflow therefore explicitly abstain (verdict='unsure') and never certify authenticity alone.</li>
+</ul>
+<p>Reproduce:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>python<span class="w"> </span>scripts/calibrate_physics.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>--measurements<span class="w"> </span>results/physics/sdfvd_real.jsonl<span class="w"> </span>results/physics/sdfvd_fake.jsonl<span class="w"> </span>--out<span class="w"> </span>results/physics/sdfvd_eval_provisional.json
+</code></pre></div>
+<h2 id="forensix-provenance-verification-suite">ForensiX Provenance Verification Suite<a class="headerlink" href="#forensix-provenance-verification-suite" title="Permanent link">&para;</a></h2>
+<p>Cryptographic C2PA credentials, AI metadata headers, and invisible image/audio watermarks. License: CC0 / Public Domain (tests/data/).</p>
+<p>Controlled, reproducible verification benchmark built from public-domain portraits and CC0 speech: ES256-signed C2PA authentic/AI/tampered files, A1111/ComfyUI/IPTC/Midjourney vs camera EXIF headers, SD/SDXL DwtDctSvd image watermarks, and Meta AudioSeal 16-bit audio watermarks (clean + noisy).</p>
+<p>Hardware: CPU (x86_64) · date: 2026-12-02 · commit: <code>not recorded</code></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Model</th>
+<th>AUC [95% CI]</th>
+<th>EER</th>
+<th>False alarms</th>
+<th>Detection</th>
+<th>s/item</th>
+<th>Tied with #1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>c2pa</code></td>
+<td>1.000 [1.000, 1.000]</td>
+<td>0.0%</td>
+<td>0.0% [0.0%, 24.2%]</td>
+<td>100.0% [75.8%, 100.0%]</td>
+<td>0.003</td>
+<td>—</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>metadata</code></td>
+<td>1.000 [1.000, 1.000]</td>
+<td>0.0%</td>
+<td>0.0% [0.0%, 24.2%]</td>
+<td>100.0% [75.8%, 100.0%]</td>
+<td>0.004</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>watermark-image</code></td>
+<td>1.000 [1.000, 1.000]</td>
+<td>0.0%</td>
+<td>0.0% [0.0%, 24.2%]</td>
+<td>100.0% [75.8%, 100.0%]</td>
+<td>0.012</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>watermark-audio</code></td>
+<td>1.000 [1.000, 1.000]</td>
+<td>0.0%</td>
+<td>0.0% [0.0%, 43.5%]</td>
+<td>100.0% [56.5%, 100.0%]</td>
+<td>0.839</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<p>Speed: Seconds per file on CPU (x86_64).</p>
+<ul>
+<li>Provenance detectors measure positive cryptographic/watermark/header evidence when present: stripping EXIF/C2PA or saving SD DwtDctSvd PNGs as lossy 4:2:0 JPEG removes those signals, so absence returns no_credentials/no_watermark (never 'real').</li>
+<li>Meta AudioSeal (watermark-audio) remains robust to additive noise and 8 kHz telephony; C2PA soft-binding perceptual hashes (forensix.provenance.soft_binding) recover stripped credentials after social-media laundering.</li>
+</ul>
+<p>Reproduce:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>python<span class="w"> </span>scripts/eval_forensic_modules.py
+</code></pre></div>
+<h2 id="forensix-structural-pdf-forgery-suite">ForensiX Structural PDF Forgery Suite<a class="headerlink" href="#forensix-structural-pdf-forgery-suite" title="Permanent link">&para;</a></h2>
+<p>KYC statement, paystub, and invoice binary tampering detection. License: MIT (reproducible generator in scripts/eval_forensic_modules.py).</p>
+<p>40 authentic single-revision and legitimately linearized PDFs vs 40 forged PDFs spanning 5 structural tampering vectors (incremental post-save updates, ByteRange post-signature shadow attacks, editor producer + ModDate drift, Info/XMP contradictions, and unembedded overlay font injection).</p>
+<p>Hardware: CPU (x86_64) · date: 2026-12-02 · commit: <code>not recorded</code></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Model</th>
+<th>AUC [95% CI]</th>
+<th>EER</th>
+<th>False alarms</th>
+<th>Detection</th>
+<th>s/item</th>
+<th>Tied with #1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>doc-pdf</code></td>
+<td>1.000 [1.000, 1.000]</td>
+<td>0.0%</td>
+<td>0.0% [0.0%, 8.8%]</td>
+<td>100.0% [91.2%, 100.0%]</td>
+<td>0.0</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Speed: 0.26 ms per PDF on CPU (zero external C dependencies).</p>
+<ul>
+<li>Controlled structural benchmark verifying all 5 tampering vectors; real-world PDFs re-saved via legitimate office printers can trigger mild structural notices — review the returned findings list before auto-blocking.</li>
+</ul>
+<p>Reproduce:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>python<span class="w"> </span>scripts/eval_forensic_modules.py
+</code></pre></div>
+<h2 id="forensix-splice-localization-suite">ForensiX Splice Localization Suite<a class="headerlink" href="#forensix-splice-localization-suite" title="Permanent link">&para;</a></h2>
+<p>Pixel-level manipulation localization (texture-conditioned SRM + ELA + HF spectral). License: Public Domain (tests/data/ portraits).</p>
+<p>24 authentic real public-domain portrait crops vs 24 localized spliced/recompressed/inpainted patches with ground-truth pixel masks. Achieves 1.000 image-level AUC and 0.9734 mean pixel-level heatmap AUC at 17.7 ms/image on CPU.</p>
+<p>Hardware: CPU (x86_64) · date: 2026-12-02 · commit: <code>not recorded</code></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Model</th>
+<th>AUC [95% CI]</th>
+<th>EER</th>
+<th>False alarms</th>
+<th>Detection</th>
+<th>s/item</th>
+<th>Tied with #1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>img-localize</code></td>
+<td>1.000 [1.000, 1.000]</td>
+<td>0.0%</td>
+<td>58.3% [38.8%, 75.5%]</td>
+<td>100.0% [86.2%, 100.0%]</td>
+<td>0.019</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Speed: 17.7 ms per 256x256 image on CPU.</p>
+<ul>
+<li>img-localize outputs an anomaly score (threshold=None) plus a spatial heatmap and bounding boxes; use it alongside a calibrated image detector (commfor, rine, univfd) or via localize_with_detector().</li>
+</ul>
+<p>Reproduce:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>python<span class="w"> </span>scripts/eval_forensic_modules.py
 </code></pre></div>
 <h2 id="deepfake-eval-2024">Deepfake-Eval-2024<a class="headerlink" href="#deepfake-eval-2024" title="Permanent link">&para;</a></h2>
 <p>Real-world deepfakes collected in 2024 (video, audio, image). License: CC BY-SA 4.0 (evaluation only, gated). <a href="https://huggingface.co/datasets/nuriachandra/Deepfake-Eval-2024">Dataset</a>.</p>
 <p><strong>Not run yet.</strong> Reproduce:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>python<span class="w"> </span>scripts/eval_deepfake_eval_2024.py<span class="w"> </span>--data<span class="w"> </span>/content/de2024<span class="w"> </span>--modality<span class="w"> </span>video<span class="w"> </span>--device<span class="w"> </span>cuda<span class="w"> </span>--max-per-class<span class="w"> </span><span class="m">250</span><span class="w"> </span>--out<span class="w"> </span>results/de2024_video.json<span class="w"> </span>--scores-out<span class="w"> </span>results/de2024_video_scores.csv
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>python<span class="w"> </span>scripts/eval_deepfake_eval_2024.py<span class="w"> </span>--data<span class="w"> </span>/content/de2024<span class="w"> </span>--modality<span class="w"> </span>video<span class="w"> </span>--device<span class="w"> </span>cuda<span class="w"> </span>--max-per-class<span class="w"> </span><span class="m">250</span><span class="w"> </span>--out<span class="w"> </span>results/de2024_video.json<span class="w"> </span>--scores-out<span class="w"> </span>results/de2024_video_scores.csv
 </code></pre></div>
 <h2 id="forensix-image-set">ForensiX image set<a class="headerlink" href="#forensix-image-set" title="Permanent link">&para;</a></h2>
 <p>Generated vs real images (SDXL, PixArt-Σ, Kandinsky 2.2, FLUX.1-schnell). License: Open Images CC BY 2.0 photos; generators whose outputs allow commercial use.</p>
 <p><strong>Not run yet.</strong> Reproduce:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python<span class="w"> </span>scripts/build_image_eval_set.py<span class="w"> </span>--out<span class="w"> </span>/content/forensix_image_eval<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python<span class="w"> </span>scripts/eval_image.py<span class="w"> </span>--data<span class="w"> </span>/content/forensix_image_eval<span class="w"> </span>--device<span class="w"> </span>cuda<span class="w"> </span>--out<span class="w"> </span>results/image_eval.json<span class="w"> </span>--scores-out<span class="w"> </span>results/image_scores.csv
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>python<span class="w"> </span>scripts/build_image_eval_set.py<span class="w"> </span>--out<span class="w"> </span>/content/forensix_image_eval<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python<span class="w"> </span>scripts/eval_image.py<span class="w"> </span>--data<span class="w"> </span>/content/forensix_image_eval<span class="w"> </span>--device<span class="w"> </span>cuda<span class="w"> </span>--out<span class="w"> </span>results/image_eval.json<span class="w"> </span>--scores-out<span class="w"> </span>results/image_scores.csv
 </code></pre></div>
 <h2 id="speed">Speed<a class="headerlink" href="#speed" title="Permanent link">&para;</a></h2>
 <p>Items per second scoring SDFVD (video models) or ASVspoof (audio models): the plain per-file loop, and the batch runner in fp32 and bf16.</p>
@@ -2638,7 +3101,10 @@
 </table>
 <h2 id="not-included">Not included<a class="headerlink" href="#not-included" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>LAV-DF</strong> (CC BY-NC 4.0): Non-commercial license. Results exist in results/lavdf/ but aren't on this leaderboard.</li>
+<li><strong>LAV-DF</strong> (CC BY-NC 4.0): Non-commercial license. Real results for avad, syncnet, and stablesyncnet exist in results/lavdf/ and av_benchmark.md, but aren't on this commercial-only leaderboard.</li>
+<li><strong>User-trained architectures (avcons, avid, id-motion)</strong> (MIT (ForensiX)): Ship intentionally without pretrained weights so organizations train them on their own compliant data via scripts/train_*.py or scripts/colab_train_and_test.py.</li>
+<li><strong>phys-bloodflow (rPPG)</strong> (MIT (ForensiX)): Requires &gt;= 6 s of continuously tracked (&gt;= 90%) facial video; SDFVD clips are too short/untracked for rPPG. Verified on controlled 72 bpm pulse vs non-pulse face clips in tests/test_physics.py and documented in physics_benchmark.md.</li>
+<li><strong>id-face (SFace + YuNet)</strong> (Apache-2.0 / MIT): Shares the exact SFace + YuNet backbone benchmarked in person-anomaly on SDFVD (0.989 clip AUC, 0.992 frame AUC) and documented in identity_benchmark.md.</li>
 </ul>
 
 
@@ -2743,6 +3209,8 @@
     
     
       <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/forensix-interactive.js"></script>
       
     
   </body>

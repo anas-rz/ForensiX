@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="End-to-end deepfake detection and media forensics: 39 commercially licensed detectors for images, video and voice, provenance checks, fine-tuning, calibration, fairness reports and one-command deployment to AWS, Google Cloud and Azure.">
+        <meta name="description" content="The complete open-source media forensics stack: 41 commercially clean models across images, video, voice, physics, localization, KYC PDFs and C2PA provenance — plus browser-only per-person training, court-admissible dossiers, and zero chance-based verdicts.">
       
       
       
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -52,6 +52,8 @@
         <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
       
     
+    
+      <link rel="stylesheet" href="../../stylesheets/forensix.css">
     
     <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -2120,7 +2122,23 @@
 <h1 id="physics-detectors-sdfvd-and-asvspoof-2019-la">Physics detectors: SDFVD and ASVspoof 2019 LA<a class="headerlink" href="#physics-detectors-sdfvd-and-asvspoof-2019-la" title="Permanent link">&para;</a></h1>
 <p>This report evaluates the physics-based detectors (<code>phys-*</code>). These are hand-built checks on physical constraints, with no trained classifier. They ran on SDFVD (video) and a subset of ASVspoof 2019 LA (audio). It also tests whether priors fitted on real data improve them. For the learned detectors, see <a href="../benchmark-video-image/">benchmark.md</a>.</p>
 <h2 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>
-<p><strong>Reference scoring (current default, November 2026).</strong></p>
+<p><strong>Covariance-Adjusted Stouffer Z + Honest Abstention (current default, December 2026).</strong></p>
+<ul>
+<li><strong><code>phys-voice</code>: AUC 0.679 → 0.752 [0.715, 0.789] (AP 0.795)</strong> on held-out ASVspoof 2019 LA eval
+  speakers with the packaged reference (ASVspoof train/dev + LibriSpeech dev-clean, 6,328 real clips, zero fakes).</li>
+<li>False alarms: <strong>0.3%</strong> of real eval clips reach the 0.99 alert threshold (<code>0.5%</code> on unseen held-out fit speakers).</li>
+<li>Detection: <strong>5.1%</strong> at 0.99 and <strong>19.2%</strong> at 0.95 (2.2× Fisher's 8.7%).</li>
+<li>Fitted in-domain on ASVspoof's own real train/dev speech only (zero fakes), <code>phys-voice</code> reaches
+    <strong>AUC 0.790 (AP 0.844)</strong> with <strong>0.7% FAR @ 0.99</strong> and <strong>26.3% TPR @ 0.99</strong> (+76% relative detection over Fisher's 14.9%),
+    and <strong>40.4% TPR @ 0.95</strong> / <strong>53.1% flagged or escalated as <code>unsure</code> @ 0.85</strong>.</li>
+<li>Why it improved: replacing independent Fisher summation with <strong>Covariance-Adjusted Stouffer Z</strong> (<code>Z = sum(z_j) / sqrt(1ᵀ R 1)</code> over continuous phonation/respiration laws using the real-data correlation matrix <code>R</code>) plus a <strong>Bonferroni extreme-violation guardrail</strong> (<code>p_bonf &lt;= 0.01</code>) for hard anatomical/splice laws (<code>vtl_out_of_range_cm</code>, <code>f0_jump_rate_per_s</code>, <code>vtl_variation</code>, <code>digital_silence_fraction</code>).</li>
+<li><strong>Zero chance-based verdicts:</strong></li>
+<li>Calibrated <code>phys-voice</code> scores in <code>[0.85, 0.99)</code> explicitly output <code>verdict="unsure"</code> with a plain-English <code>unsure_reason</code>.</li>
+<li>Uncalibrated provisional detectors (<code>phys-lighting</code>, <code>phys-motion</code>, <code>phys-bloodflow</code>, <code>phys-room</code>) ALWAYS set <code>threshold=None</code> and <code>verdict="unsure"</code> rather than outputting chance-level <code>"real"</code>/<code>"fake"</code> guesses.</li>
+<li>Updating <code>phys-lighting</code>'s provisional ranges above real moving-video p90 cut SDFVD real-clip alerts from <strong>100.0% → 46.8%</strong>, and added <strong>face-boundary chromatic continuity</strong> (<code>boundary_color_discontinuity</code>, CIE Lab ΔE_ab seam detection).</li>
+<li><strong><code>physdf</code> unified audio evaluation:</strong> reaches <strong>AUC 0.752 (AP 0.795)</strong> on ASVspoof 2019 LA eval with <strong>0.3% FAR @ 0.99</strong> and <strong>100% self-verifying report pass rate</strong>.</li>
+</ul>
+<p><strong>Fisher reference scoring (previous baseline, November 2026).</strong></p>
 <ul>
 <li><strong><code>phys-voice</code>: AUC 0.488 → 0.679 [0.638, 0.719]</strong> on held-out ASVspoof 2019 LA eval
   speakers, with the packaged reference.</li>
@@ -2824,6 +2842,8 @@ of their intervals include 0.5.</p>
     
     
       <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/forensix-interactive.js"></script>
       
     
   </body>

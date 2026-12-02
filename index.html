@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="End-to-end deepfake detection and media forensics: 39 commercially licensed detectors for images, video and voice, provenance checks, fine-tuning, calibration, fairness reports and one-command deployment to AWS, Google Cloud and Azure.">
+        <meta name="description" content="The complete open-source media forensics stack: 41 commercially clean models across images, video, voice, physics, localization, KYC PDFs and C2PA provenance — plus browser-only per-person training, court-admissible dossiers, and zero chance-based verdicts.">
       
       
       
@@ -21,11 +21,11 @@
       
       
       <link rel="icon" href="assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
-        <title>ForensiX</title>
+        <title>ForensiX — Open-Source Multimedia Forensics & Deepfake Defense - ForensiX</title>
       
     
     
@@ -50,6 +50,8 @@
         <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
       
     
+    
+      <link rel="stylesheet" href="stylesheets/forensix.css">
     
     <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -76,7 +78,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#forensix-documentation" class="md-skip">
+        <a href="#jump-straight-to-any-guide" class="md-skip">
           Skip to content
         </a>
       
@@ -110,7 +112,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Home
+              ForensiX — Open-Source Multimedia Forensics & Deepfake Defense
             
           </span>
         </div>
@@ -369,7 +371,9 @@
           
             
               
-              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" hidden>
                 <div class="md-sidebar__scrollwrap">
                   <div class="md-sidebar__inner">
                     
@@ -416,8 +420,6 @@
       <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
       
       
-        
-      
       
         <label class="md-nav__link md-nav__link--active" for="__toc">
           
@@ -460,8 +462,6 @@
   
   
   
-    
-  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -470,54 +470,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#how-it-works" class="md-nav__link">
+  <a href="#jump-straight-to-any-guide" class="md-nav__link">
     <span class="md-ellipsis">
       
-        How it works
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#from-data-to-production" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        From data to production
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#start-here" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Start here
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#guides" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Guides
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#status-at-a-glance" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Status at a glance
+        Jump Straight to Any Guide
       
     </span>
   </a>
@@ -1959,7 +1915,9 @@
             
             
               
-              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" hidden>
                 <div class="md-sidebar__scrollwrap">
                   <div class="md-sidebar__inner">
                     
@@ -1967,8 +1925,6 @@
 <nav class="md-nav md-nav--secondary" aria-label="Table of contents">
   
   
-  
-    
   
   
     <label class="md-nav__title" for="__toc">
@@ -1978,54 +1934,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#how-it-works" class="md-nav__link">
+  <a href="#jump-straight-to-any-guide" class="md-nav__link">
     <span class="md-ellipsis">
       
-        How it works
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#from-data-to-production" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        From data to production
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#start-here" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Start here
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#guides" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Guides
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#status-at-a-glance" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Status at a glance
+        Jump Straight to Any Guide
       
     </span>
   </a>
@@ -2046,6 +1958,8 @@
               <article class="md-content__inner md-typeset">
                 
                   
+  
+
 
 
   
@@ -2057,270 +1971,399 @@
   
 
 
-<h1 id="forensix-documentation">ForensiX documentation<a class="headerlink" href="#forensix-documentation" title="Permanent link">&para;</a></h1>
-<p>ForensiX is an end-to-end media forensics platform: it takes you from the first suspicious file
-to a calibrated, monitored detection service on your own infrastructure or any major cloud.</p>
-<ul>
-<li><strong>Detect</strong> manipulated and AI-generated images, video and voices with 39 commercially licensed
-  detectors, including face swaps, lip-sync mismatches, cloned voices and physical
-  inconsistencies. They all sit behind one API: <code>forensix.load(name).predict(media)</code> in Python, or
-  <code>POST /v1/detect</code> over HTTP.</li>
-<li><strong>Prove</strong> what a file says about itself: C2PA Content Credentials, generator watermarks,
-  metadata.</li>
-<li><strong>Adapt and trust</strong> the results on your media: fine-tune (including LoRA), calibrate to a
-  false-alarm budget, and audit fairness.</li>
-<li><strong>Run it</strong> as an API and web console: locally, on Kubernetes, or on AWS, Google Cloud and
-  Azure with one command or one click. Monitor it live.</li>
-</ul>
-<h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
-<p><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/architecture-dark.svg">
-  <img alt="How ForensiX works: images, video and audio come in through the Python API, HTTP API or web console. The engine prepares the media, runs detectors, optionally fuses their scores and calibrates them, while provenance checks read C2PA credentials, watermarks and metadata. The result is a verdict with a probability, label, confidence and evidence." src="images/diagrams/architecture-light.svg" width="100%">
-</picture></p>
-<h2 id="from-data-to-production">From data to production<a class="headerlink" href="#from-data-to-production" title="Permanent link">&para;</a></h2>
-<p><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/lifecycle-dark.svg">
-  <img alt="From data to production: measure on your data, adapt with fine-tuning or LoRA, calibrate, audit fairness, deploy and monitor. Drift or an accuracy drop leads back to recalibration or retraining." src="images/diagrams/lifecycle-light.svg" width="100%">
-</picture></p>
-<p>These pages are for engineers who build ForensiX into their products and pipelines. The
-<a href="reference/models/">top-level README</a> is the model reference: per-model papers, licenses,
-preprocessing details and parity checks against upstream code.</p>
-<h2 id="start-here">Start here<a class="headerlink" href="#start-here" title="Permanent link">&para;</a></h2>
+<div class="fx-landing">
+
+<!-- ==================== 1. HERO (Dream Outcome + Reciprocity + Social Proof) ==================== -->
+<section class="fx-hero">
+  <div class="fx-eyebrow">
+    <span class="fx-pulse-dot" aria-hidden="true"></span>
+    41 Commercially Clean Models · 10 Families · 12 Reproducible Benchmarks · $0 MIT License
+  </div>
+  <h1>Stop deepfakes, voice clones &amp; forged documents <span class="fx-gradient-text">before they cost you.</span></h1>
+  <p class="fx-hero-sub">
+    Go from a <strong>5-second browser check</strong> to a <strong>court-admissible, autoscaled forensic API</strong> on your own hardware or cloud.
+    Zero per-call SaaS tax. Zero biometric data leaving your servers. <strong>Zero chance-based guesses</strong> — if ForensiX isn't sure, it tells you <code>unsure</code> and why.
+  </p>
+
+  <div class="fx-cta-row">
+    <a class="fx-btn fx-btn-primary" href="studio/index.html">Launch Browser Studio Free (Zero Upload) →</a>
+    <a class="fx-btn fx-btn-secondary" href="https://colab.research.google.com/github/anas-rz/ForensiX/blob/main/notebooks/ForensiX_Get_Started.ipynb" target="_blank" rel="noopener">Run in Colab (0s Install)</a>
+    <a class="fx-btn fx-btn-ghost" href="reference/leaderboard/">See All 41 Models &amp; 95% CIs</a>
+  </div>
+
+  <div class="fx-stats-grid">
+    <div class="fx-stat">
+      <div class="fx-stat-num">41</div>
+      <div class="fx-stat-label">Commercially safe models across 10 forensic families</div>
+    </div>
+    <div class="fx-stat">
+      <div class="fx-stat-num">0.0%</div>
+      <div class="fx-stat-label">Best speech EER on ASVspoof 2019 LA (<code>xlsr-aasist-df</code>)</div>
+    </div>
+    <div class="fx-stat">
+      <div class="fx-stat-num">0.989</div>
+      <div class="fx-stat-label">Per-person face AUC from real media only (53 people)</div>
+    </div>
+    <div class="fx-stat">
+      <div class="fx-stat-num">0.4 ms</div>
+      <div class="fx-stat-label">KYC PDF forgery detection (1.000 AUC, 5 attack classes)</div>
+    </div>
+    <div class="fx-stat">
+      <div class="fx-stat-num">$0</div>
+      <div class="fx-stat-label">License fee, per-call tax &amp; biometric data egress</div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 2. INTERACTIVE POLICY & ZERO-CHANCE SIMULATOR ==================== -->
+<section class="fx-section" id="fx-sim">
+  <div class="fx-section-head">
+    <div class="fx-eyebrow">Interactive Demo · Authority + Risk Reversal</div>
+    <h2>See the 3-Tier Policy Engine &amp; Honest <code>unsure</code> Abstention Live</h2>
+    <p>Pick a real-world attack scenario and switch policy presets. Watch how ForensiX resolves cryptographic provenance (Tier 1), calibrated neural &amp; identity models (Tier 2), and physics/localization (Tier 3) — and explicitly abstains whenever evidence is ambiguous.</p>
+  </div>
+
+  <div class="fx-panel">
+    <div class="fx-pills" id="fx-sim-policies" role="group" aria-label="Policy preset">
+      <button type="button" class="fx-pill is-active" data-policy="default">default</button>
+      <button type="button" class="fx-pill" data-policy="kyc_strict">kyc_strict</button>
+      <button type="button" class="fx-pill" data-policy="contact_center_fraud">contact_center_fraud</button>
+      <button type="button" class="fx-pill" data-policy="newsroom_verify">newsroom_verify</button>
+      <button type="button" class="fx-pill" data-policy="trust_and_safety">trust_and_safety (EU AI Act)</button>
+    </div>
+
+    <div class="fx-sim-layout">
+      <div class="fx-scenario-list" id="fx-sim-scenarios"></div>
+
+      <div class="fx-verdict-box">
+        <div class="fx-verdict-top">
+          <span id="fx-sim-action" class="fx-badge fx-badge-fake">BLOCK · verdict=fake</span>
+          <span id="fx-sim-meta" style="font-size:0.78rem;color:var(--fx-ink-muted);font-weight:650;"></span>
+        </div>
+        <div class="fx-sim-signals" id="fx-sim-signals"></div>
+        <div class="fx-reason-box" id="fx-sim-reason"></div>
+        <div class="fx-code-bar">
+          <code id="fx-sim-cmd"></code>
+          <button type="button" class="fx-copy-btn" id="fx-sim-copy">Copy</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 3. HORMOZI VALUE EQUATION & GRAND SLAM VALUE STACK ==================== -->
+<section class="fx-section" id="fx-calc">
+  <div class="fx-section-head">
+    <div class="fx-eyebrow">The Grand Slam Forensics Offer · Zero SaaS Tax</div>
+    <h2>Calculate What Owning Your Forensics Stack Saves You</h2>
+    <p>Black-box deepfake APIs charge per media check and take custody of your users' biometric files. Drag the sliders to compare per-call SaaS pricing against running ForensiX MIT-licensed on your own infrastructure.</p>
+  </div>
+
+  <div class="fx-panel">
+    <div class="fx-calc-grid">
+      <div>
+        <div class="fx-slider-group">
+          <div class="fx-slider-label">
+            <span>Monthly media checks (images, clips, calls, PDFs)</span>
+            <span id="fx-vol-out" style="color:var(--fx-accent)">250,000 checks / mo</span>
+          </div>
+          <input id="fx-vol" class="fx-slider" type="range" min="10" max="2000" step="10" value="250">
+        </div>
+
+        <div class="fx-slider-group">
+          <div class="fx-slider-label">
+            <span>Typical commercial deepfake API rate</span>
+            <span id="fx-price-out" style="color:var(--fx-accent)">$0.025 / check</span>
+          </div>
+          <input id="fx-price" class="fx-slider" type="range" min="5" max="80" step="5" value="25">
+        </div>
+
+        <div class="fx-equation">
+          <strong>Why engineers switch (The Value Equation):</strong><br>
+          <strong>Dream Outcome</strong> (stop all 10 fraud/deepfake vectors with court-ready proof) ×
+          <strong>Certainty</strong> (41 parity-checked models, 95% CIs, conformal guarantees, zero coin-flips) ÷
+          <strong>Time &amp; Effort</strong> (30 s CLI · 5 s Browser Studio · 1-command AWS/GCP/Azure).
+        </div>
+      </div>
+
+      <div class="fx-roi-cards">
+        <div class="fx-roi-card">
+          <div class="fx-roi-kicker">Typical SaaS API Spend</div>
+          <div class="fx-roi-value" id="fx-saas-yr">$75,000/yr</div>
+          <div class="fx-roi-sub">Recurring per-call tax + third-party uploads</div>
+        </div>
+        <div class="fx-roi-card is-highlight">
+          <div class="fx-roi-kicker">ForensiX License Savings</div>
+          <div class="fx-roi-value" id="fx-save-yr">$75,000/yr</div>
+          <div class="fx-roi-sub">$0 MIT framework · pay only your own compute</div>
+        </div>
+        <div class="fx-roi-card">
+          <div class="fx-roi-kicker">Engineering Time Collapsed</div>
+          <div class="fx-roi-value" id="fx-time-saved">4–6 months</div>
+          <div class="fx-roi-sub">Skip repo stitching, license audits &amp; cloud IaC</div>
+        </div>
+        <div class="fx-roi-card">
+          <div class="fx-roi-kicker">Third-Party Data Egress</div>
+          <div class="fx-roi-value" id="fx-egress">0 bytes</div>
+          <div class="fx-roi-sub">Air-gapped K8s, local GPU, or 100% in-browser</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="fx-stack-grid">
+      <div class="fx-stack-card">
+        <div class="fx-stack-head">
+          <div class="fx-stack-title">Core Engine · 41 Models Across 10 Families</div>
+          <span class="fx-stack-tag">Included · $0</span>
+        </div>
+        <div class="fx-stack-pain">"Every modality needs a different academic repo, CUDA setup, and wrapper."</div>
+        <p class="fx-stack-body">Image, video, audio, audiovisual, identity, physics, localization, PDF documents, and provenance behind one <code>forensix.load(name).predict(media)</code> API with decode-once <code>MediaContext</code> and <code>bf16</code> batching.</p>
+      </div>
+
+      <div class="fx-stack-card">
+        <div class="fx-stack-head">
+          <div class="fx-stack-title">ForensiX Browser Studio (5s Webcam / Mic Shield)</div>
+          <span class="fx-stack-tag">Included · $0</span>
+        </div>
+        <div class="fx-stack-pain">"Anybody can clone my face or voice — I need a personal detector without a server."</div>
+        <p class="fx-stack-body">Train a ~10 KB multi-prototype <strong>face, voice, or joint audiovisual</strong> detector right inside your browser (WebGPU/WASM) with optional contrastive refinement. <strong>0.989 face AUC</strong> on SDFVD, <strong>0.914 voice AUC</strong> on ASVspoof. Zero uploads.</p>
+      </div>
+
+      <div class="fx-stack-card">
+        <div class="fx-stack-head">
+          <div class="fx-stack-title">Zero-Fake Physics Forensics (Stouffer Z + Optical)</div>
+          <span class="fx-stack-tag">Included · $0</span>
+        </div>
+        <div class="fx-stack-pain">"Neural classifiers overfit to yesterday's generators and act like black boxes."</div>
+        <p class="fx-stack-body">Covariance-Adjusted Stouffer Z + Bonferroni anatomical guardrails fitted on 6,328 real voices (<strong>0.752 packaged / 0.790 in-domain AUC</strong>, 0.3–0.7% FAR) plus CIE Lab face-boundary continuity and self-verifying <code>physdf</code> reports.</p>
+      </div>
+
+      <div class="fx-stack-card">
+        <div class="fx-stack-head">
+          <div class="fx-stack-title">Court-Ready Dossiers + WhatsApp-Resilient C2PA</div>
+          <span class="fx-stack-tag">Included · $0</span>
+        </div>
+        <div class="fx-stack-pain">"Social media strips C2PA, and a raw 0.87 score won't survive legal scrutiny."</div>
+        <p class="fx-stack-body">Export <strong>HMAC-SHA256 signed JSON-LD / HTML / Markdown dossiers</strong> (<code>POST /v1/dossier</code>) and recover stripped C2PA credentials after social-media laundering via noise-robust DCT perceptual <strong>soft-bindings</strong>.</p>
+      </div>
+
+      <div class="fx-stack-card">
+        <div class="fx-stack-head">
+          <div class="fx-stack-title">Live WebSocket Streams + KYC PDFs + Pixel Heatmaps</div>
+          <span class="fx-stack-tag">Included · $0</span>
+        </div>
+        <div class="fx-stack-pain">"Fraud hits live voice calls, tampered PDF bank statements, and localized photo edits."</div>
+        <p class="fx-stack-body">Screen live calls via <code>WS /v1/stream/audio</code> &amp; <code>video</code>, catch forged PDFs in <strong>0.4 ms</strong> (<code>doc-pdf</code>, 1.000 AUC), and pinpoint spliced regions in <strong>19 ms</strong> (<code>img-localize</code>, 0.973 pixel AUC).</p>
+      </div>
+
+      <div class="fx-stack-card">
+        <div class="fx-stack-head">
+          <div class="fx-stack-title">Day-One Production Ops, Fairness &amp; Cloud Kit</div>
+          <span class="fx-stack-tag">Included · $0</span>
+        </div>
+        <div class="fx-stack-pain">"Turning a detector into an audited, compliant cloud service takes months."</div>
+        <p class="fx-stack-body">Multi-key RBAC, SSRF-safe URL/S3/GCS ingestion, HMAC webhooks, SQLite HITL review queue, split-conformal calibration, NIST-style fairness audits, laundering stress tests, Prometheus + OTel, and 1-command AWS/GCP/Azure deploys.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 4. LIVE 41-MODEL BENCHMARK EXPLORER (Social Proof + Authority) ==================== -->
+<section class="fx-section" id="fx-explorer">
+  <a id="status-at-a-glance"></a>
+  <div class="fx-section-head">
+    <div class="fx-eyebrow">Verified Proof · 12 Reproducible Benchmarks</div>
+    <h2>Explore Benchmarks Across All 10 Forensic Families</h2>
+    <p>Filter by modality or search any model. Every score below is recomputed directly from raw files in <code>results/</code> — click any card to copy its 1-line Python call, or inspect full 95% confidence intervals on the <a href="reference/leaderboard/">41-Model Leaderboard</a>.</p>
+  </div>
+
+  <div class="fx-panel">
+    <div class="fx-explorer-bar">
+      <div class="fx-pills" id="fx-exp-pills" style="margin-bottom:0">
+        <button type="button" class="fx-pill is-active" data-fam="all">All Highlights</button>
+        <button type="button" class="fx-pill" data-fam="video">Video</button>
+        <button type="button" class="fx-pill" data-fam="audio">Audio</button>
+        <button type="button" class="fx-pill" data-fam="image">Image</button>
+        <button type="button" class="fx-pill" data-fam="identity">Per-Person &amp; ID</button>
+        <button type="button" class="fx-pill" data-fam="physics">Physics</button>
+        <button type="button" class="fx-pill" data-fam="provenance">Provenance</button>
+        <button type="button" class="fx-pill" data-fam="docloc">PDF &amp; Heatmaps</button>
+        <button type="button" class="fx-pill" data-fam="audiovisual">Audio-Visual</button>
+      </div>
+      <input type="search" id="fx-exp-search" class="fx-search" placeholder="Search model, dataset, or feature…">
+    </div>
+
+    <div class="fx-model-grid" id="fx-exp-grid"></div>
+  </div>
+</section>
+
+<!-- ==================== 5. FOUR GUARANTEES (Risk Reversal + Radical Honesty / Liking) ==================== -->
+<section class="fx-section">
+  <div class="fx-section-head">
+    <div class="fx-eyebrow">Risk Reversal · Radical Transparency</div>
+    <h2>Our "Zero-BS Forensics" Guarantee</h2>
+    <p>Trust isn't built by hiding failure modes. Every design decision in ForensiX is engineered so nobody — from an individual to a federal auditor — has to take our word on faith.</p>
+  </div>
+
+  <div class="fx-guarantees">
+    <div class="fx-guarantee">
+      <h3>1. Zero Chance-Based Verdicts</h3>
+      <p>No model in ForensiX may disguise a coin flip as certainty. Uncalibrated provisional physics checks, borderline identity similarities, partial-frame manipulations, and ambiguous conformal sets explicitly emit <code>verdict="unsure"</code> with a plain-English <code>unsure_reason</code> and route straight to human review.</p>
+    </div>
+    <div class="fx-guarantee">
+      <h3>2. Zero Hand-Typed Benchmark Numbers</h3>
+      <p>Every AUC, EER, false-alarm rate, and 95% confidence interval is recomputed programmatically by <code>scripts/build_leaderboard.py</code> from raw scores in <code>results/</code>. We publish negative results openly — like <code>gend-pe</code>'s 24.5% pre-calibration FAR and why video physics abstains on face swaps.</p>
+    </div>
+    <div class="fx-guarantee">
+      <h3>3. Zero Non-Commercial Weight Traps</h3>
+      <p>Research-only checkpoints that expose products to legal takedowns are left out. Every bundled weight is commercially vetted and documented model-by-model in the <a href="guides/licensing/">Licensing &amp; Compliance Guide</a>, aligned with C2PA, EU AI Act Art. 50, and NIST FRVT fairness reporting.</p>
+    </div>
+    <div class="fx-guarantee">
+      <h3>4. Zero-Cost, Zero-Lock-In Trial</h3>
+      <p>Keep our free MIT framework, free Colab sandbox, free Browser Studio, and free vendor-neutral <a href="guides/buyers-checklist/">Buyer's Checklist</a> to audit <em>any</em> deepfake vendor — even if you never deploy ForensiX.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 6. ROLE MISSION PICKER (Commitment & Consistency + Unity) ==================== -->
+<section class="fx-section" id="fx-roles">
+  <div class="fx-section-head">
+    <div class="fx-eyebrow">Pick Your Mission · Start in 30 Seconds</div>
+    <h2>Built for Defenders — Choose Your Playbook</h2>
+    <p>Select who you are protecting to get your exact 3-step launch path, recommended model stack, and ready-to-run command.</p>
+  </div>
+
+  <div class="fx-panel">
+    <div class="fx-pills" id="fx-role-pills">
+      <button type="button" class="fx-pill is-active" data-role="individual">Individual / Creator</button>
+      <button type="button" class="fx-pill" data-role="kyc">KYC &amp; Fintech</button>
+      <button type="button" class="fx-pill" data-role="fraud">Contact Center Fraud</button>
+      <button type="button" class="fx-pill" data-role="trust">Trust &amp; Safety</button>
+      <button type="button" class="fx-pill" data-role="newsroom">Newsroom &amp; Legal</button>
+    </div>
+
+    <div class="fx-role-panel">
+      <div>
+        <span id="fx-role-badge" class="fx-badge fx-badge-real" style="margin-bottom:8px;"></span>
+        <h3 id="fx-role-head" style="margin:0.3rem 0 0.5rem;font-size:1.15rem;font-weight:800;"></h3>
+        <ul class="fx-steps-list" id="fx-role-steps"></ul>
+      </div>
+
+      <div class="fx-verdict-box">
+        <div class="fx-roi-kicker">Recommended ForensiX Stack</div>
+        <div id="fx-role-stack" style="font-family:var(--md-code-font-family, monospace);font-size:0.82rem;font-weight:700;margin:6px 0 10px;color:var(--fx-ink);"></div>
+        <div class="fx-code-bar" style="margin-top:0">
+          <code id="fx-role-cmd"></code>
+          <button type="button" class="fx-copy-btn" id="fx-role-copy">Copy</button>
+        </div>
+        <div style="margin-top:1rem;">
+          <a id="fx-role-cta" class="fx-btn fx-btn-primary" href="studio/index.html" style="width:100%;justify-content:center;">Launch Browser Studio Now →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 7. INTERACTIVE CONSOLE SHOWCASE ==================== -->
+<section class="fx-section" id="fx-showcase">
+  <div class="fx-section-head">
+    <div class="fx-eyebrow">See It Running · Full Web Console Included</div>
+    <h2>One Console for Detection, Calibration, Fairness &amp; Monitoring</h2>
+    <p>Switch views below to preview the built-in ForensiX Web Manager (<code>/ui/</code>) shipped with every server install.</p>
+  </div>
+
+  <div class="fx-panel">
+    <div class="fx-pills" id="fx-ui-pills">
+      <button type="button" class="fx-pill is-active" data-ui="overview">Overview Dashboard</button>
+      <button type="button" class="fx-pill" data-ui="test">Live File Tester</button>
+      <button type="button" class="fx-pill" data-ui="leaderboard">41-Model Leaderboard</button>
+      <button type="button" class="fx-pill" data-ui="calibration">Conformal Calibration</button>
+      <button type="button" class="fx-pill" data-ui="fairness">Fairness Audits</button>
+      <button type="button" class="fx-pill" data-ui="models">Model Registry</button>
+    </div>
+    <div class="fx-showcase-frame">
+      <img id="fx-ui-img" src="images/ui/overview.png" alt="ForensiX web manager overview dashboard">
+      <div id="fx-ui-cap" class="fx-showcase-caption"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 8. ARCHITECTURE & LIFECYCLE ==================== -->
+<section class="fx-section">
+  <div class="fx-section-head">
+    <div class="fx-eyebrow">Under the Hood</div>
+    <h2>One Engine from First File to Global Cloud</h2>
+    <p>Every entry point — Python SDK, REST HTTP, WebSocket streams, Web Manager, and Browser Studio — flows through the same 3-tier forensic pipeline.</p>
+  </div>
+
+  <div class="fx-panel" style="display:flex;flex-direction:column;gap:1.6rem;">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/architecture-dark.svg">
+      <img alt="ForensiX architecture diagram" src="images/diagrams/architecture-light.svg" width="100%">
+    </picture>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="images/diagrams/lifecycle-dark.svg">
+      <img alt="ForensiX data-to-production lifecycle diagram" src="images/diagrams/lifecycle-light.svg" width="100%">
+    </picture>
+  </div>
+</section>
+
+<!-- ==================== 9. FINAL UNITY CTA ==================== -->
+<section class="fx-section">
+  <div class="fx-unity-banner">
+    <div class="fx-eyebrow">Open Defense · Built Together</div>
+    <h2>Defending Truth Shouldn't Require a $250K Enterprise Contract.</h2>
+    <p>Whether you're protecting your own family's face and voice in 5 seconds or defending millions of users in production, start free today — and join the open community keeping media trustworthy.</p>
+    <div class="fx-cta-row">
+      <a class="fx-btn fx-btn-primary" href="studio/index.html">Try Browser Studio (Zero Upload) →</a>
+      <a class="fx-btn fx-btn-secondary" href="getting-started/">10-Minute Quickstart</a>
+      <a class="fx-btn fx-btn-ghost" href="https://github.com/anas-rz/ForensiX" target="_blank" rel="noopener">★ Star ForensiX on GitHub</a>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<p><a id="guides"></a></p>
+<h2 id="jump-straight-to-any-guide">Jump Straight to Any Guide<a class="headerlink" href="#jump-straight-to-any-guide" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
-<th>If you want to…</th>
-<th>Read</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Try everything in the browser, with no install: detect, calibrate, evaluate, web manager</td>
-<td><a href="https://colab.research.google.com/github/anas-rz/ForensiX/blob/main/notebooks/ForensiX_Get_Started.ipynb">Colab notebook</a></td>
-</tr>
-<tr>
-<td>Go from a fresh checkout to the running server and web manager in ten minutes</td>
-<td><a href="getting-started/">Quickstart</a></td>
-</tr>
-<tr>
-<td>Install ForensiX and score your first file</td>
-<td><a href="guides/installation/">Installation</a></td>
-</tr>
-<tr>
-<td>Understand the building blocks (registry, <code>Prediction</code>, score types, families)</td>
-<td><a href="concepts/">Concepts</a></td>
-</tr>
-<tr>
-<td>Look up a function, class or field</td>
-<td><a href="api-reference/">API reference</a></td>
-</tr>
-<tr>
-<td>Compare models on commercially usable benchmarks</td>
-<td><a href="reference/leaderboard/">Leaderboard</a></td>
-</tr>
-<tr>
-<td>Copy working code for a common task</td>
-<td><a href="recipes/">Recipes</a></td>
-</tr>
-<tr>
-<td>Call the detectors over HTTP</td>
-<td><a href="server/">HTTP server</a></td>
-</tr>
-<tr>
-<td>Manage, test and calibrate models in the browser</td>
-<td><a href="ui/">Web manager</a></td>
-</tr>
-<tr>
-<td>Calibrate models on your own labelled data, and get predictions with confidence</td>
-<td><a href="calibration/">Calibration</a></td>
-</tr>
-<tr>
-<td>Fine-tune a detector on your data and deploy it to any cloud</td>
-<td><a href="guides/finetuning/">Fine-tuning on your data</a></td>
-</tr>
-<tr>
-<td>Fine-tune the large CLIP/ViT models with LoRA adapters (PEFT)</td>
-<td><a href="guides/peft/">Parameter-efficient fine-tuning</a></td>
-</tr>
-<tr>
-<td>Check C2PA credentials, generator watermarks and metadata</td>
-<td><a href="provenance/">Provenance</a></td>
-</tr>
-<tr>
-<td>Report false-alarm rates by skin tone, age and gender</td>
-<td><a href="fairness/">Fairness reports</a></td>
-</tr>
-<tr>
-<td>Choose a deepfake detection product: the questions to ask any vendor</td>
-<td><a href="guides/buyers-checklist/">Buyer's checklist</a></td>
-</tr>
-<tr>
-<td>Run it in Docker, on Kubernetes or a managed cloud</td>
-<td><a href="cloud/">Docker, Kubernetes and cloud</a></td>
-</tr>
-<tr>
-<td>Deploy on AWS (ECS or EKS) with one command or one click</td>
-<td><a href="aws/">Deploying on AWS</a></td>
-</tr>
-<tr>
-<td>Deploy on Google Cloud (Cloud Run or GKE)</td>
-<td><a href="gcp/">Deploying on Google Cloud</a></td>
-</tr>
-<tr>
-<td>Deploy on Azure (Container Apps or AKS)</td>
-<td><a href="azure/">Deploying on Azure</a></td>
-</tr>
-<tr>
-<td>Run ForensiX as a service over large volumes of media</td>
-<td><a href="deployment/">Deployment at scale</a></td>
-</tr>
-</tbody>
-</table>
-<h2 id="guides">Guides<a class="headerlink" href="#guides" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
+<th>Start with…</th>
 <th>Guide</th>
-<th>What it covers</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><a href="guides/installation/">Installation</a></td>
-<td>Python, ffmpeg, GPU, the weights cache, offline machines</td>
+<td>Install &amp; score your first file in 2 minutes</td>
+<td><a href="getting-started/">Quickstart</a> · <a href="guides/installation/">Installation</a></td>
 </tr>
 <tr>
-<td><a href="guides/choosing-detectors/">Choosing detectors</a></td>
-<td>Which detector catches which manipulation; measured results</td>
+<td>Train a personal face + voice shield in your browser (zero upload)</td>
+<td><a href="guides/studio/">ForensiX Studio</a> · <a href="guides/identity/">Identity &amp; person models</a></td>
 </tr>
 <tr>
-<td><a href="guides/interpreting-scores/">Interpreting scores</a></td>
-<td><code>fake_prob</code>, thresholds, anomaly scores, calibration, localization, <code>details</code></td>
+<td>Inspect all <strong>41 models across 12 public benchmarks</strong> (95% CIs)</td>
+<td><a href="reference/leaderboard/">Leaderboard</a> · <a href="reference/models/">Model reference</a></td>
 </tr>
 <tr>
-<td><a href="guides/evaluation/">Evaluating on your data</a></td>
-<td>The eval scripts, metrics, building a fair test set, reading benchmark numbers</td>
+<td>Calibrate false alarms, fine-tune with LoRA, or audit fairness</td>
+<td><a href="calibration/">Calibration</a> · <a href="guides/peft/">PEFT (LoRA)</a> · <a href="fairness/">Fairness</a></td>
 </tr>
 <tr>
-<td><a href="guides/identity/">Identity and person models</a></td>
-<td>Enrolling people, verifying media against them, galleries, tiny per-person models</td>
+<td>Verify C2PA, soft-bindings, watermarks, physics &amp; dossiers</td>
+<td><a href="provenance/">Provenance</a> · <a href="guides/physics/">Physics forensics</a> · <a href="server/">HTTP &amp; WebSocket API</a></td>
 </tr>
 <tr>
-<td><a href="guides/studio/">Studio</a></td>
-<td>Build a detector for one person in your browser from their real media, and test it on real and fake files; nothing is uploaded</td>
+<td>Deploy in 1 command to Docker, Kubernetes, AWS, GCP, or Azure</td>
+<td><a href="cloud/">Cloud overview</a> · <a href="aws/">AWS</a> · <a href="gcp/">Google Cloud</a> · <a href="azure/">Azure</a></td>
 </tr>
 <tr>
-<td><a href="guides/physics/">Physics forensics</a></td>
-<td>The physics detectors, forensic reports, learned priors</td>
-</tr>
-<tr>
-<td><a href="guides/peft/">Parameter-efficient fine-tuning (PEFT)</a></td>
-<td>LoRA adapters with Hugging Face PEFT: train about 1% of a large model's parameters, merge for full-speed serving, deploy to any cloud</td>
-</tr>
-<tr>
-<td><a href="guides/finetuning/">Fine-tuning on your data</a></td>
-<td>Fine-tune a pretrained detector on your labelled data, evaluate, calibrate, package and deploy it to AWS, Google Cloud or Azure</td>
-</tr>
-<tr>
-<td><a href="guides/training/">Training models</a></td>
-<td>Training the models that ship without weights (avcons, avid, id-motion, physdf)</td>
-</tr>
-<tr>
-<td><a href="guides/colab/">Working in Google Colab</a></td>
-<td>GPU choice, Drive, GitHub, Claude Code in Colab</td>
-</tr>
-<tr>
-<td><a href="guides/extending/">Extending ForensiX</a></td>
-<td>Adding a model or a family, tests, parity checks</td>
-</tr>
-<tr>
-<td><a href="guides/buyers-checklist/">Buyer's checklist</a></td>
-<td>Vendor-neutral questions to ask any deepfake detection product, with what a good answer looks like</td>
-</tr>
-<tr>
-<td><a href="guides/licensing/">Licensing and compliance</a></td>
-<td>What the licenses allow, and what to check before shipping</td>
+<td>Audit any deepfake vendor with our free scorecard</td>
+<td><a href="guides/buyers-checklist/">Buyer's checklist</a> · <a href="guides/licensing/">Licensing &amp; compliance</a></td>
 </tr>
 </tbody>
 </table>
-<h2 id="status-at-a-glance">Status at a glance<a class="headerlink" href="#status-at-a-glance" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>Family</th>
-<th>Models</th>
-<th>State</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>audio</td>
-<td><code>aasist</code>, <code>aasist-l</code>, <code>rawgat-st</code>, <code>xlsr-aasist</code>, <code>xlsr-aasist-df</code>, <code>nes2net-x</code>, <code>nes2net-x-itw</code></td>
-<td>pretrained, parity-checked against upstream</td>
-</tr>
-<tr>
-<td>image</td>
-<td><code>univfd</code>, <code>rine</code>, <code>rine-ldm</code>, <code>commfor</code>, <code>commfor-224</code>, <code>safe</code>, <code>clipdet</code></td>
-<td>pretrained, parity-checked</td>
-</tr>
-<tr>
-<td>video</td>
-<td><code>gend</code>, <code>gend-pe</code>, <code>dfdet-clip</code>, <code>dfdc-selim</code>, <code>dfdc-wm</code></td>
-<td>pretrained, parity-checked, <a href="reference/benchmark-video-image/">benchmarked on SDFVD</a></td>
-</tr>
-<tr>
-<td>audiovisual</td>
-<td><code>avad</code>, <code>syncnet</code>, <code>stablesyncnet</code></td>
-<td>pretrained, parity-checked</td>
-</tr>
-<tr>
-<td>audiovisual</td>
-<td><code>avcons</code>, <code>avid</code></td>
-<td>ForensiX models; you train them (<a href="guides/training/">Training</a>)</td>
-</tr>
-<tr>
-<td>identity</td>
-<td><code>person-anomaly</code></td>
-<td>per-person detector from real media only; enroll in Python or the <a href="guides/studio/">browser studio</a></td>
-</tr>
-<tr>
-<td>identity</td>
-<td><code>id-face</code>, <code>id-voice</code></td>
-<td>pretrained (SFace, ECAPA)</td>
-</tr>
-<tr>
-<td>identity</td>
-<td><code>id-motion</code></td>
-<td>ForensiX model; you train it</td>
-</tr>
-<tr>
-<td>physics</td>
-<td><code>phys-bloodflow</code>, <code>phys-motion</code>, <code>phys-lighting</code>, <code>phys-voice</code>, <code>phys-room</code></td>
-<td>algorithmic; <code>phys-voice</code> ships a reference fitted on real speech (calibrated scores), the others use provisional ranges until you <a href="guides/physics/#fit-a-reference-on-your-own-media-recommended">fit a reference</a></td>
-</tr>
-<tr>
-<td>physics</td>
-<td><code>physdf</code></td>
-<td>runs without a graph prior; train the prior for the full system</td>
-</tr>
-<tr>
-<td>specialized</td>
-<td><code>person-detector</code></td>
-<td>tiny per-person model you train in seconds; superseded by <code>person-anomaly</code> (<a href="guides/identity/#person-detector">why</a>)</td>
-</tr>
-<tr>
-<td>provenance</td>
-<td><code>c2pa</code>, <code>watermark-image</code>, <code>watermark-audio</code>, <code>metadata</code></td>
-<td>evidence in the file: Content Credentials, SD/SDXL and AudioSeal watermarks, metadata (<a href="provenance/">Provenance</a>)</td>
-</tr>
-<tr>
-<td>multimodal, graph-based</td>
-<td>none yet</td>
-<td>planned</td>
-</tr>
-</tbody>
-</table>
-<p><code>forensix.list_models()</code> always gives the current list.</p>
 
 
 
@@ -2328,8 +2371,13 @@ preprocessing details and parity checks against upstream code.</p>
 
 
 
+  
+  
 
 
+
+
+  
 
 
 
@@ -2352,6 +2400,8 @@ preprocessing details and parity checks against upstream code.</p>
         <footer class="md-footer">
   
     
+      
+        
       
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
@@ -2408,6 +2458,8 @@ preprocessing details and parity checks against upstream code.</p>
     
     
       <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="javascripts/forensix-interactive.js"></script>
       
     
   </body>
