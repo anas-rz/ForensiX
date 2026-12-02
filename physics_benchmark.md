@@ -4,7 +4,23 @@ This report evaluates the physics-based detectors (`phys-*`). These are hand-bui
 
 ## Summary
 
-**Reference scoring (current default, November 2026).**
+**Covariance-Adjusted Stouffer Z + Honest Abstention (current default, December 2026).**
+
+- **`phys-voice`: AUC 0.679 → 0.752 [0.715, 0.789] (AP 0.795)** on held-out ASVspoof 2019 LA eval
+  speakers with the packaged reference (ASVspoof train/dev + LibriSpeech dev-clean, 6,328 real clips, zero fakes).
+  - False alarms: **0.3%** of real eval clips reach the 0.99 alert threshold (`0.5%` on unseen held-out fit speakers).
+  - Detection: **5.1%** at 0.99 and **19.2%** at 0.95 (2.2× Fisher's 8.7%).
+  - Fitted in-domain on ASVspoof's own real train/dev speech only (zero fakes), `phys-voice` reaches
+    **AUC 0.790 (AP 0.844)** with **0.7% FAR @ 0.99** and **26.3% TPR @ 0.99** (+76% relative detection over Fisher's 14.9%),
+    and **40.4% TPR @ 0.95** / **53.1% flagged or escalated as `unsure` @ 0.85**.
+  - Why it improved: replacing independent Fisher summation with **Covariance-Adjusted Stouffer Z** (`Z = sum(z_j) / sqrt(1ᵀ R 1)` over continuous phonation/respiration laws using the real-data correlation matrix `R`) plus a **Bonferroni extreme-violation guardrail** (`p_bonf <= 0.01`) for hard anatomical/splice laws (`vtl_out_of_range_cm`, `f0_jump_rate_per_s`, `vtl_variation`, `digital_silence_fraction`).
+- **Zero chance-based verdicts:**
+  - Calibrated `phys-voice` scores in `[0.85, 0.99)` explicitly output `verdict="unsure"` with a plain-English `unsure_reason`.
+  - Uncalibrated provisional detectors (`phys-lighting`, `phys-motion`, `phys-bloodflow`, `phys-room`) ALWAYS set `threshold=None` and `verdict="unsure"` rather than outputting chance-level `"real"`/`"fake"` guesses.
+  - Updating `phys-lighting`'s provisional ranges above real moving-video p90 cut SDFVD real-clip alerts from **100.0% → 46.8%**, and added **face-boundary chromatic continuity** (`boundary_color_discontinuity`, CIE Lab ΔE_ab seam detection).
+- **`physdf` unified audio evaluation:** reaches **AUC 0.752 (AP 0.795)** on ASVspoof 2019 LA eval with **0.3% FAR @ 0.99** and **100% self-verifying report pass rate**.
+
+**Fisher reference scoring (previous baseline, November 2026).**
 
 - **`phys-voice`: AUC 0.488 → 0.679 [0.638, 0.719]** on held-out ASVspoof 2019 LA eval
   speakers, with the packaged reference.

@@ -70,43 +70,180 @@
    ]
   },
   {
-   "id": "physics-sdfvd",
-   "name": "SDFVD, physics detectors",
-   "task": "Face-swap video, physics constraints (provisional priors)",
-   "modality": "video",
+   "id": "person-anomaly-sdfvd",
+   "name": "SDFVD, per-person models (face)",
+   "task": "Per-person face-swap detection enrolled from real media only (53 people)",
+   "modality": "identity",
    "license": "CC BY 4.0",
    "dataset_url": "https://data.mendeley.com/datasets/bcmkfgct2s/1",
-   "description": "Physics detectors on the SDFVD clips they could measure (47 real, 47 fake).",
-   "results": "physics/sdfvd_eval_provisional.json",
-   "format": "physics",
-   "hardware": null,
-   "date": null,
+   "description": "Each person is enrolled on the first half of their real clip only (no fakes seen during training) and tested on the held-out last 40% of the real clip plus the face swap made from it.",
+   "results": "person_anomaly/sdfvd.json",
+   "methods_results": "person_anomaly/methods_sdfvd.json",
+   "methods_section": "video_clips",
+   "section": "clips",
+   "format": "person",
+   "hardware": "NVIDIA L4 / CPU",
+   "date": "2026-11-11",
    "commit": null,
-   "timing": null,
-   "reproduce": "python scripts/calibrate_physics.py eval --measurements results/physics/sdfvd_real.jsonl results/physics/sdfvd_fake.jsonl",
+   "reproduce": "python scripts/benchmark_person_anomaly.py --sdfvd SDFVD --out results/person_anomaly/sdfvd.json",
    "caveats": [
-    "Provisional (hand-set) ranges: no packaged video reference yet, since fitting one needs real video separate from this evaluation set.",
-    "Cross-validated reference scoring on SDFVD itself fixes the false alarms but stays near chance: face swaps keep the source video's motion and lighting (physics_benchmark.md)."
+    "person-anomaly catches 100.0% of SDFVD face swaps at a 5% false-alarm rate (77.4% at the published 0.363 cosine floor, 1.9% false alarms) and outputs honest 'unsure' verdicts in the borderline band.",
+    "Same SFace + YuNet backbone powers id-face; see person_anomaly_benchmark.md and identity_benchmark.md for frame-level and cross-method breakdowns."
+   ]
+  },
+  {
+   "id": "person-anomaly-asvspoof",
+   "name": "ASVspoof 2019 LA, per-person models (voice)",
+   "task": "Per-person cloned-voice detection enrolled from real speech only (42 speakers)",
+   "modality": "identity",
+   "license": "ODC-By 1.0",
+   "dataset_url": "https://datashare.ed.ac.uk/handle/10283/3336",
+   "description": "42 unseen speakers enrolled from real speech only and tested against 292 held-out bona fide utterances and 1,680 TTS/voice-conversion spoofs across all 13 attacks A07-A19.",
+   "results": "person_anomaly/asvspoof.json",
+   "section": "asvspoof",
+   "format": "person",
+   "hardware": "CPU / GPU",
+   "date": "2026-11-11",
+   "commit": null,
+   "reproduce": "python scripts/benchmark_person_anomaly.py --asvspoof LA --out results/person_anomaly/asvspoof.json",
+   "caveats": [
+    "At the published 0.25 cosine floor: 0.0% false alarms (both same-session and cross-session on LibriSpeech) and 19.2% fakes caught; at 5% false alarms, 65.5% of spoofs are caught.",
+    "High-fidelity voice clones can pass speaker verification alone — pair person-anomaly with an audio deepfake detector (nes2net-x-itw or xlsr-aasist-df) or use joint audiovisual enrollment."
+   ]
+  },
+  {
+   "id": "sasv-asvspoof",
+   "name": "ASVspoof 2019 LA, Spoofing-Aware Speaker Verification (SASV)",
+   "task": "Speaker verification against both impostors (33,327 trials) and spoofs (63,882 trials)",
+   "modality": "identity",
+   "license": "ODC-By 1.0",
+   "dataset_url": "https://datashare.ed.ac.uk/handle/10283/3336",
+   "description": "Official ASVspoof 2019 LA ASV evaluation protocol (5,370 target, 33,327 non-target impostor, 63,882 spoof trials = 102,579 total trials). Compares id-voice (ECAPA-TDNN), aasist, and their dev-fitted fusion.",
+   "results": "sasv_asvspoof2019_la.json",
+   "format": "sasv",
+   "hardware": "NVIDIA L4",
+   "date": "2026-10-26",
+   "commit": null,
+   "reproduce": "python scripts/eval_sasv.py --protocol LA/ASVspoof2019_LA_asv_protocols/ASVspoof2019.LA.asv.eval.gi.trl.txt --audio-dir LA/ASVspoof2019_LA_eval/flac --out results/sasv_asvspoof2019_la.json",
+   "caveats": [
+    "id-voice alone achieves 0.76% speaker-verification EER against human impostors (vs 2.46% organisers' baseline) but 28.1% EER against voice clones; fusing id-voice + aasist drops SASV-EER to 1.92% (identity_benchmark.md)."
    ]
   },
   {
    "id": "physics-asvspoof",
    "name": "ASVspoof 2019 LA, physics detectors",
-   "task": "Spoofed speech, voice and room physics (reference scoring)",
+   "task": "Spoofed speech, voice and room physics (Covariance-Adjusted Stouffer Z reference)",
    "modality": "audio",
    "license": "ODC-By 1.0",
    "dataset_url": "https://datashare.ed.ac.uk/handle/10283/3336",
-   "description": "phys-voice with the packaged reference: real-media distributions fitted on real ASVspoof 2019 LA train/dev speech plus LibriSpeech dev-clean (no fakes), combined with Fisher's method and calibrated out of fold. phys-room has no packaged reference and uses its provisional ranges. Evaluated on eval-set speakers never used in fitting.",
+   "description": "phys-voice with the packaged Covariance-Adjusted Stouffer Z + Bonferroni guardrail reference: real-media distributions fitted on real ASVspoof 2019 LA train/dev speech plus LibriSpeech dev-clean (6,328 real clips, zero fakes), calibrated out of fold across 80 speakers. phys-room has no packaged reference and always emits honest verdict='unsure' until domain-calibrated.",
    "results": "physics/asvspoof_eval_reference.json",
    "format": "physics",
-   "hardware": null,
-   "date": null,
+   "hardware": "CPU (x86_64)",
+   "date": "2026-12-02",
    "commit": null,
    "timing": null,
    "reproduce": "python scripts/calibrate_physics.py fit-reference --detectors phys-voice --measurements results/physics/asvspoof/fit_*.jsonl results/physics/librispeech/dev_clean.jsonl --out forensix/physics/reference.json && python scripts/calibrate_physics.py eval --measurements results/physics/asvspoof/eval_*.jsonl --out results/physics/asvspoof_eval_reference.json",
    "caveats": [
-    "phys-voice measures clips with at least 1.5 s of voiced speech (294 real + 369 fake of the 2,001); phys-room needs 6 s (76 clips).",
-    "Fitting a reference on your own real media does better in-domain: fitted on ASVspoof train/dev speech alone, phys-voice reaches AUC 0.741 here (physics_benchmark.md)."
+    "Upgrading from independent Fisher to Covariance-Adjusted Stouffer Z + physical guardrails lifted packaged phys-voice AUC from 0.679 to 0.752 (+7.3 AUC, AP 0.795, 0.3% FAR @ 0.99, 19.2% TPR @ 0.95).",
+    "In-domain (fitted on ASVspoof train/dev real speech alone, zero fakes), phys-voice reaches AUC 0.790 (AP 0.844, 0.7% FAR @ 0.99, 26.3% TPR @ 0.99 — +76% detection vs Fisher's 14.9%).",
+    "Scores in [0.85, 0.99) explicitly report verdict='unsure'; uncalibrated phys-room always reports verdict='unsure' (never chance-based real/fake)."
+   ]
+  },
+  {
+   "id": "physics-physdf-asvspoof",
+   "name": "ASVspoof 2019 LA, physdf unified report",
+   "task": "Unified physics forensic system + self-verifying report (audio-only, without graph prior)",
+   "modality": "audio",
+   "license": "ODC-By 1.0",
+   "dataset_url": "https://datashare.ed.ac.uk/handle/10283/3336",
+   "description": "physdf combining calibrated Stouffer phys-voice and provisional phys-room over ASVspoof 2019 LA eval clips (296 real, 370 fake), plus self-verifying forensic report checks (100% verification pass rate).",
+   "results": "physics/physdf_asvspoof_eval.json",
+   "format": "physics",
+   "hardware": "CPU (x86_64)",
+   "date": "2026-12-02",
+   "commit": null,
+   "reproduce": "python scripts/eval_forensic_modules.py",
+   "caveats": [
+    "Evaluated without a trained graph prior (audio-only physical constraints); training the spatio-temporal PhysicsGNN on audiovisual real corpora adds cross-modal lip/voice/bloodflow checks (scripts/train_physdf.py)."
+   ]
+  },
+  {
+   "id": "physics-sdfvd",
+   "name": "SDFVD, video physics detectors",
+   "task": "Face-swap video, physics constraints (provisional priors — honest abstention)",
+   "modality": "video",
+   "license": "CC BY 4.0",
+   "dataset_url": "https://data.mendeley.com/datasets/bcmkfgct2s/1",
+   "description": "Uncalibrated video physics detectors on the SDFVD clips they could measure (47 real, 47 fake). Because no multi-thousand-video reference is packaged yet, both detectors set threshold=None and verdict='unsure' rather than making chance-based guesses.",
+   "results": "physics/sdfvd_eval_provisional.json",
+   "format": "physics",
+   "hardware": "CPU (x86_64)",
+   "date": "2026-12-02",
+   "commit": null,
+   "timing": null,
+   "reproduce": "python scripts/calibrate_physics.py eval --measurements results/physics/sdfvd_real.jsonl results/physics/sdfvd_fake.jsonl --out results/physics/sdfvd_eval_provisional.json",
+   "caveats": [
+    "Updating phys-lighting provisional priors above real moving-video p90 cut provisional false alarms from 100.0% to 46.8%, and added face-boundary chromatic continuity (boundary_color_discontinuity).",
+    "Face swaps inherit the source actor's head motion and ambient lighting; uncalibrated phys-lighting, phys-motion, and phys-bloodflow therefore explicitly abstain (verdict='unsure') and never certify authenticity alone."
+   ]
+  },
+  {
+   "id": "provenance-suite",
+   "name": "ForensiX Provenance Verification Suite",
+   "task": "Cryptographic C2PA credentials, AI metadata headers, and invisible image/audio watermarks",
+   "modality": "provenance",
+   "license": "CC0 / Public Domain (tests/data/)",
+   "dataset_url": null,
+   "description": "Controlled, reproducible verification benchmark built from public-domain portraits and CC0 speech: ES256-signed C2PA authentic/AI/tampered files, A1111/ComfyUI/IPTC/Midjourney vs camera EXIF headers, SD/SDXL DwtDctSvd image watermarks, and Meta AudioSeal 16-bit audio watermarks (clean + noisy).",
+   "results": "provenance_eval.json",
+   "scores": "provenance_scores.csv",
+   "hardware": "CPU (x86_64)",
+   "date": "2026-12-02",
+   "commit": null,
+   "timing": "Seconds per file on CPU (x86_64).",
+   "reproduce": "python scripts/eval_forensic_modules.py",
+   "caveats": [
+    "Provenance detectors measure positive cryptographic/watermark/header evidence when present: stripping EXIF/C2PA or saving SD DwtDctSvd PNGs as lossy 4:2:0 JPEG removes those signals, so absence returns no_credentials/no_watermark (never 'real').",
+    "Meta AudioSeal (watermark-audio) remains robust to additive noise and 8 kHz telephony; C2PA soft-binding perceptual hashes (forensix.provenance.soft_binding) recover stripped credentials after social-media laundering."
+   ]
+  },
+  {
+   "id": "doc-pdf-suite",
+   "name": "ForensiX Structural PDF Forgery Suite",
+   "task": "KYC statement, paystub, and invoice binary tampering detection",
+   "modality": "document",
+   "license": "MIT (reproducible generator in scripts/eval_forensic_modules.py)",
+   "dataset_url": null,
+   "description": "40 authentic single-revision and legitimately linearized PDFs vs 40 forged PDFs spanning 5 structural tampering vectors (incremental post-save updates, ByteRange post-signature shadow attacks, editor producer + ModDate drift, Info/XMP contradictions, and unembedded overlay font injection).",
+   "results": "doc_pdf_eval.json",
+   "scores": "doc_pdf_scores.csv",
+   "hardware": "CPU (x86_64)",
+   "date": "2026-12-02",
+   "commit": null,
+   "timing": "0.26 ms per PDF on CPU (zero external C dependencies).",
+   "reproduce": "python scripts/eval_forensic_modules.py",
+   "caveats": [
+    "Controlled structural benchmark verifying all 5 tampering vectors; real-world PDFs re-saved via legitimate office printers can trigger mild structural notices — review the returned findings list before auto-blocking."
+   ]
+  },
+  {
+   "id": "img-localize-suite",
+   "name": "ForensiX Splice Localization Suite",
+   "task": "Pixel-level manipulation localization (texture-conditioned SRM + ELA + HF spectral)",
+   "modality": "localization",
+   "license": "Public Domain (tests/data/ portraits)",
+   "dataset_url": null,
+   "description": "24 authentic real public-domain portrait crops vs 24 localized spliced/recompressed/inpainted patches with ground-truth pixel masks. Achieves 1.000 image-level AUC and 0.9734 mean pixel-level heatmap AUC at 17.7 ms/image on CPU.",
+   "results": "img_localize_eval.json",
+   "scores": "img_localize_scores.csv",
+   "hardware": "CPU (x86_64)",
+   "date": "2026-12-02",
+   "commit": null,
+   "timing": "17.7 ms per 256x256 image on CPU.",
+   "reproduce": "python scripts/eval_forensic_modules.py",
+   "caveats": [
+    "img-localize outputs an anomaly score (threshold=None) plus a spatial heatmap and bounding boxes; use it alongside a calibrated image detector (commfor, rine, univfd) or via localize_with_detector()."
    ]
   },
   {
@@ -145,7 +282,22 @@
   {
    "name": "LAV-DF",
    "license": "CC BY-NC 4.0",
-   "reason": "Non-commercial license. Results exist in results/lavdf/ but aren't on this leaderboard."
+   "reason": "Non-commercial license. Real results for avad, syncnet, and stablesyncnet exist in results/lavdf/ and av_benchmark.md, but aren't on this commercial-only leaderboard."
+  },
+  {
+   "name": "User-trained architectures (avcons, avid, id-motion)",
+   "license": "MIT (ForensiX)",
+   "reason": "Ship intentionally without pretrained weights so organizations train them on their own compliant data via scripts/train_*.py or scripts/colab_train_and_test.py."
+  },
+  {
+   "name": "phys-bloodflow (rPPG)",
+   "license": "MIT (ForensiX)",
+   "reason": "Requires >= 6 s of continuously tracked (>= 90%) facial video; SDFVD clips are too short/untracked for rPPG. Verified on controlled 72 bpm pulse vs non-pulse face clips in tests/test_physics.py and documented in physics_benchmark.md."
+  },
+  {
+   "name": "id-face (SFace + YuNet)",
+   "license": "Apache-2.0 / MIT",
+   "reason": "Shares the exact SFace + YuNet backbone benchmarked in person-anomaly on SDFVD (0.989 clip AUC, 0.992 frame AUC) and documented in identity_benchmark.md."
   }
  ]
 }

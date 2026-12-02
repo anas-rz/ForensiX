@@ -2,20 +2,20 @@
  "priors": "default",
  "detectors": {
   "phys-voice": {
-   "auc": 0.6787,
-   "ap": 0.7302,
+   "auc": 0.7518,
+   "ap": 0.7946,
    "n_fake": 369,
    "n_real": 294,
    "real_false_alarms": {
     "n": 294,
     "any_violation": 1.0,
-    "score_ge_0.5": 0.381,
-    "score_ge_0.95": 0.0102,
-    "score_ge_0.99": 0.0,
-    "mean_score": 0.4078
+    "score_ge_0.5": 0.3844,
+    "score_ge_0.95": 0.017,
+    "score_ge_0.99": 0.0034,
+    "mean_score": 0.4064
    },
    "fake_flagged": 1.0,
-   "fake_flagged_0.99": 0.0407,
+   "fake_flagged_0.99": 0.0515,
    "scoring": "reference"
   },
   "phys-room": {
@@ -93,8 +93,8 @@
   }
  },
  "physics_max": {
-  "auc": 0.6797,
-  "ap": 0.7314,
+  "auc": 0.7519,
+  "ap": 0.7949,
   "n_fake": 370,
   "n_real": 296
  }

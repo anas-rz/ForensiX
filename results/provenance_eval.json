@@ -1,0 +1,47 @@
+{
+ "dataset": "ForensiX Public-Domain Provenance Suite (CC0 speech + public-domain portraits)",
+ "hardware": "CPU (x86_64)",
+ "date": "2026-12-02",
+ "models": {
+  "c2pa": {
+   "family": "provenance",
+   "n_real": 12,
+   "n_fake": 12,
+   "auc": 1.0,
+   "eer": 0.0,
+   "false_alarms": 0,
+   "detected": 12,
+   "seconds": 0.0738
+  },
+  "metadata": {
+   "family": "provenance",
+   "n_real": 12,
+   "n_fake": 12,
+   "auc": 1.0,
+   "eer": 0.0,
+   "false_alarms": 0,
+   "detected": 12,
+   "seconds": 0.0941
+  },
+  "watermark-image": {
+   "family": "provenance",
+   "n_real": 12,
+   "n_fake": 12,
+   "auc": 1.0,
+   "eer": 0.0,
+   "false_alarms": 0,
+   "detected": 12,
+   "seconds": 0.2776
+  },
+  "watermark-audio": {
+   "family": "provenance",
+   "n_real": 5,
+   "n_fake": 5,
+   "auc": 1.0,
+   "eer": 0.0,
+   "false_alarms": 0,
+   "detected": 5,
+   "seconds": 8.3865
+  }
+ }
+}

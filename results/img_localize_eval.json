@@ -1,0 +1,16 @@
+{
+ "dataset": "ForensiX Public-Domain Splice Localization Suite (24 real portraits + 24 localized splices)",
+ "hardware": "CPU (x86_64)",
+ "date": "2026-12-02",
+ "models": {
+  "img-localize": {
+   "family": "localization",
+   "n_real": 24,
+   "n_fake": 24,
+   "auc": 1.0,
+   "eer": 0.0,
+   "mean_pixel_auc": 0.9734,
+   "seconds": 0.9115
+  }
+ }
+}

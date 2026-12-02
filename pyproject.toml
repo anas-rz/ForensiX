@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "forensix"
 version = "0.1.0"
-description = "End-to-end deepfake detection and media forensics: detect, verify provenance, fine-tune, calibrate, audit and deploy on any cloud"
+description = "The complete open-source media forensics stack: 41 commercially clean deepfake, voice-clone, physics, PDF, localization & C2PA provenance models, browser-only per-person training, court-ready signed dossiers, and honest 'unsure' verdicts — zero vendor lock-in, zero data egress"
 readme = "README.md"
 license = "MIT"   # the framework; each model keeps its own license (see LICENSE)
 license-files = ["LICENSE"]

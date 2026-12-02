@@ -1,0 +1,26 @@
+{
+ "priors": "default",
+ "hardware": "CPU (x86_64)",
+ "date": "2026-12-02",
+ "report_verification_pass_rate": 1.0,
+ "detectors": {
+  "physdf": {
+   "auc": 0.7519,
+   "ap": 0.7949,
+   "n_fake": 370,
+   "n_real": 296,
+   "real_false_alarms": {
+    "n": 296,
+    "any_violation": 0.9932,
+    "score_ge_0.5": 0.3818,
+    "score_ge_0.95": 0.0169,
+    "score_ge_0.99": 0.0034,
+    "mean_score": 0.4038
+   },
+   "fake_flagged": 0.9973,
+   "fake_flagged_0.99": 0.0541,
+   "scoring": "reference",
+   "seconds": 0.6795
+  }
+ }
+}

@@ -48,8 +48,15 @@ def build(root: str | Path | None = None) -> dict:
             entry.update(status="pending", rows=[])
         else:
             fmt = spec.get("format", "scores")
-            rows = {"scores": _from_scores, "asvspoof": _from_asvspoof, "physics": _from_physics}[fmt](root, spec)
-            _rank(rows, by="eer" if fmt == "asvspoof" else "auc")
+            readers = {
+                "scores": _from_scores,
+                "asvspoof": _from_asvspoof,
+                "physics": _from_physics,
+                "person": _from_person,
+                "sasv": _from_sasv,
+            }
+            rows = readers[fmt](root, spec)
+            _rank(rows, by="eer" if fmt in ("asvspoof", "sasv") else "auc")
             entry.update(status="done", rows=rows, files=[f for f in (spec.get("results"), spec.get("scores")) if f])
         benchmarks.append(entry)
     out = {"title": manifest.get("title"), "policy": manifest.get("policy"), "benchmarks": benchmarks,
@@ -134,6 +141,79 @@ def _from_physics(root: Path, spec: dict) -> list[dict]:
             "eer": None, "threshold": "score >= 0.99 (reference)" if ref else "any violation",
             "false_alarm_rate": _rate(round(fa_rate * fa["n"]), fa["n"]),
             "detection_rate": _rate(round(flagged * n_fake), n_fake),
+            "seconds_per_item": None,
+        })
+    return rows
+
+
+def _from_person(root: Path, spec: dict) -> list[dict]:
+    """Per-person identity anomaly results (results/person_anomaly/*.json)."""
+    data = json.loads((root / spec["results"]).read_text())
+    section = spec.get("section", "clips")
+    s = data[section]
+    n_real, n_fake = int(s["n_real"]), int(s["n_fake"])
+    rows = [{
+        "model": spec.get("model_name", "person-anomaly"),
+        "family": "identity",
+        "n_real": n_real,
+        "n_fake": n_fake,
+        "auc": round(float(s["auc"]), 4),
+        "auc_ci": [round(float(x), 4) for x in s["auc_ci95"]],
+        "auc_ci_method": "bootstrap",
+        "eer": None,
+        "threshold": data.get("threshold_similarity"),
+        "false_alarm_rate": _rate(round(float(s["false_alarms_at_threshold"]) * n_real), n_real),
+        "detection_rate": _rate(round(float(s["fakes_caught_at_threshold"]) * n_fake), n_fake),
+        "seconds_per_item": None,
+    }]
+    if extra := spec.get("methods_results"):
+        mdata = json.loads((root / extra).read_text())
+        msec = mdata.get(spec.get("methods_section", "video_clips"), {})
+        if pd := msec.get("person-detector"):
+            rows.append({
+                "model": "person-detector",
+                "family": "specialized",
+                "n_real": n_real,
+                "n_fake": n_fake,
+                "auc": round(float(pd["auc"]), 4),
+                "auc_ci": [round(float(x), 4) for x in pd["ci"]],
+                "auc_ci_method": "bootstrap",
+                "eer": None,
+                "threshold": "z >= 2.33",
+                "false_alarm_rate": _rate(round(float(pd["fa_z233"]) * n_real), n_real),
+                "detection_rate": _rate(round(float(pd["tpr_z233"]) * n_fake), n_fake),
+                "seconds_per_item": None,
+            })
+    return rows
+
+
+def _from_sasv(root: Path, spec: dict) -> list[dict]:
+    """Spoofing-Aware Speaker Verification (results/sasv_asvspoof2019_la.json)."""
+    data = json.loads((root / spec["results"]).read_text())
+    nt = data["n_trials"]
+    n_real = int(nt["target"])
+    n_fake = int(nt["nontarget"]) + int(nt["spoof"])
+    rows = []
+    for name in ("id-voice + aasist", "id-voice", "aasist"):
+        s = data["systems"].get(name)
+        if not s:
+            continue
+        eer = float(s["sasv_eer"]) / 100.0
+        rows.append({
+            "model": name,
+            "family": "identity",
+            "n_real": n_real,
+            "n_fake": n_fake,
+            "auc": None,
+            "auc_ci": None,
+            "eer": round(eer, 4),
+            "eer_ci": _eer_ci(eer, n_real, n_fake),
+            "sv_eer": round(float(s["sv_eer"]) / 100.0, 4),
+            "spf_eer": round(float(s["spf_eer"]) / 100.0, 4),
+            "accuracy": None,
+            "threshold": None,
+            "false_alarm_rate": None,
+            "detection_rate": None,
             "seconds_per_item": None,
         })
     return rows
@@ -251,6 +331,12 @@ def to_markdown(board: dict) -> str:
                              f"{pct(r.get('eer'))} | {rate(r['false_alarm_rate'])} | {rate(r['detection_rate'])} | "
                              f"{r['seconds_per_item'] if r.get('seconds_per_item') is not None else '—'} | "
                              f"{'—' if r['rank'] == 1 else ('yes' if r.get('tied_with_leader') else 'no')} |")
+        elif any(r.get("sv_eer") is not None for r in b["rows"]):
+            lines += ["| # | System | SASV-EER [≈95% CI] | SV-EER (impostors) | SPF-EER (spoofs) |",
+                      "|---|---|---|---|---|"]
+            for r in b["rows"]:
+                lines.append(f"| {r['rank']} | `{r['model']}` | {pct(r['eer'])} [{pct(r['eer_ci'][0])}, {pct(r['eer_ci'][1])}] | "
+                             f"{pct(r.get('sv_eer'))} | {pct(r.get('spf_eer'))} |")
         else:
             lines += ["| # | Model | EER [≈95% CI] | Accuracy @0.5 | s/item |", "|---|---|---|---|---|"]
             for r in b["rows"]:

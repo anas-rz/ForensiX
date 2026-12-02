@@ -1,0 +1,17 @@
+{
+ "dataset": "ForensiX Structural PDF Forgery Suite (40 authentic + 40 tampered across 5 forgery vectors)",
+ "hardware": "CPU (x86_64)",
+ "date": "2026-12-02",
+ "models": {
+  "doc-pdf": {
+   "family": "document",
+   "n_real": 40,
+   "n_fake": 40,
+   "auc": 1.0,
+   "eer": 0.0,
+   "false_alarms": 0,
+   "detected": 40,
+   "seconds": 0.0318
+  }
+ }
+}
