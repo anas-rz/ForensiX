@@ -658,3 +658,58 @@ def test_reference_skips_detectors_without_enough_real_data():
 def test_explicit_priors_table_forces_range_scoring(tmp_path):
     det = VoiceDetector(priors=PROVISIONAL)
     assert det.scoring == "provisional" and det.decision_threshold is None
+
+
+def test_stouffer_reference_honest_verdicts_and_no_chance_guesses():
+    tbl = Ref.load()
+    assert tbl is not None and tbl["method"] == "stouffer"
+    v_entry = tbl["detectors"]["phys-voice"]
+    assert v_entry["method"] == "stouffer" and "corr" in v_entry and "corr_keys" in v_entry
+    assert v_entry["constraints"]["vtl_out_of_range_cm"].get("guardrail") is True
+
+    # Calibrated phys-voice on real speech -> verdict="real"
+    p_real = forensix.load("phys-voice").predict(SPEECH)
+    assert p_real.details["verdict"] == "real" and p_real.details["unsure_reason"] is None
+
+    # Calibrated phys-voice in [0.85, 0.99) -> explicitly "unsure"
+    v_mid, reason_mid = Ref.verdict_for(0.91, "reference", p_real.details["constraints"], detector_name="phys-voice")
+    assert v_mid == "unsure" and "Borderline" in (reason_mid or "")
+
+    # Uncalibrated provisional detectors NEVER guess real/fake -> always "unsure" + threshold=None
+    p_prov = VoiceDetector(priors=PROVISIONAL).predict(SPEECH)
+    assert p_prov.threshold is None and p_prov.details["verdict"] == "unsure" and p_prov.details["unsure_reason"]
+
+    p_room = RoomDetector().predict(SPEECH)
+    assert p_room.details["verdict"] == "unsure" and p_room.details["unsure_reason"]
+
+    # Scope-limited anomaly-only detectors (like phys-room) report "fake" at >=0.99, else "unsure"
+    v_room_ok, r_room_ok = Ref.verdict_for(0.20, "reference", p_room.details["constraints"], detector_name="phys-room")
+    assert v_room_ok == "unsure" and "narrow physical law" in (r_room_ok or "")
+    v_room_bad, _ = Ref.verdict_for(0.995, "reference", p_room.details["constraints"], detector_name="phys-room")
+    assert v_room_bad == "fake"
+
+
+def test_boundary_chroma_jump_detects_color_mismatched_swap():
+    pytest.importorskip("mediapipe")
+    import cv2
+    from PIL import Image
+
+    from forensix.physics.face.tracker import track_face
+    from forensix.physics.lighting import FACE_OVAL, boundary_chroma_jump
+
+    img = np.array(Image.open(FACE))
+    track = track_face(img[None], 25.0)
+    lms = track.landmarks[0, :, :2]
+    real_jump = boundary_chroma_jump(img, lms)
+    assert np.isfinite(real_jump) and real_jump < 16.0
+
+    # Simulate a color-mismatched face swap pasted inside the face oval
+    swapped = img.copy().astype(np.float32)
+    mask = np.zeros(img.shape[:2], np.uint8)
+    cv2.fillPoly(mask, [np.round(lms[FACE_OVAL]).astype(np.int32)], 1)
+    # Shift hue/illuminant inside the face oval (cooler/greener camera balance)
+    swapped[mask > 0, 0] *= 0.65
+    swapped[mask > 0, 2] *= 1.35
+    swapped = np.clip(swapped, 0, 255).astype(np.uint8)
+    swap_jump = boundary_chroma_jump(swapped, lms)
+    assert np.isfinite(swap_jump) and swap_jump > real_jump + 12.0 and swap_jump > 16.0

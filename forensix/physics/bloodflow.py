@@ -65,8 +65,12 @@ class BloodFlowDetector(PhysicsVideoDetector):
             "median_snr_db": float(np.median([r["snr_db"] for r in regions.values()])),
         }
         score, evidence = self.report(measured)
+        verdict, unsure_reason = self.verdict_of(score, evidence)
         return {
             "score": score,
+            "scoring": self.scoring,
+            "verdict": verdict,
+            "unsure_reason": unsure_reason,
             "constraints": evidence,
             "regions": regions,
             "coherence_matrix": {"regions": names, "values": corr.round(3).tolist()},

@@ -92,8 +92,12 @@ class RoomDetector(PhysicsAudioDetector):
             "noise_spectrum_change_db": R.shape_change_db(noise_spectra),
         }
         score, evidence = self.report(measured)
+        verdict, unsure_reason = self.verdict_of(score, evidence)
         return {
             "score": score,
+            "scoring": self.scoring,
+            "verdict": verdict,
+            "unsure_reason": unsure_reason,
             "constraints": evidence,
             "room": {
                 "rt60_s_median": None if not len(rt60) else round(float(np.median(rt60)), 3),

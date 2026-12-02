@@ -148,3 +148,118 @@ def test_server_serves_studio_and_exports_ecapa_once(tmp_path, monkeypatch):
         r = c.get("/ui/studio/models/ecapa.onnx")
         assert r.status_code == 200 and r.content == b"onnx"
     assert len(calls) == 1
+
+
+def test_multi_prototype_handles_multi_pose_person(rng):
+    # A person photographed in 3 distinct conditions (front, profile, outdoor)
+    # whose global centroid is diluted, while prototypes preserve each mode.
+    c1, c2, c3 = unit(rng), unit(rng), unit(rng)
+    # Correlate them moderately so they look like poses of one person (~0.55 cosine)
+    base = unit(rng)
+    poses = [0.65 * base + 0.75 * c for c in (c1, c2, c3)]
+    poses = [p / np.linalg.norm(p) for p in poses]
+    enroll = np.vstack([person(rng, p, 12, spread=0.03) for p in poses])
+    groups = np.repeat(np.arange(3), 12)
+
+    m_proto = PersonAnomaly.from_embeddings("alice", "face", enroll, groups=groups, use_prototypes=True)
+    m_single = PersonAnomaly.from_embeddings("alice", "face", enroll, groups=groups, use_prototypes=False)
+    assert m_proto.prototypes is not None and len(m_proto.prototypes) >= 2
+
+    test_pose = person(rng, poses[0], 5, spread=0.03)
+    s_proto = m_proto.score_embeddings(test_pose)
+    s_single = m_single.score_embeddings(test_pose)
+    assert s_proto["similarity"] > s_single["similarity"] + 0.05
+    assert s_proto["verdict"] == "real"
+
+    # Impostor is still rejected cleanly
+    impostor = m_proto.score_embeddings(person(rng, unit(rng), 5, spread=0.03))
+    assert impostor["verdict"] == "fake"
+
+
+def test_three_state_verdict_and_partial_manipulation(rng):
+    alice, bob = unit(rng), unit(rng)
+    m = PersonAnomaly.from_embeddings("alice", "face", person(rng, alice, 24, spread=0.04))
+
+    # 1. Borderline similarity -> explicitly "unsure" with explanation
+    # Construct vector with cosine ~0.42 to alice (above 0.363 threshold, below unsure_upper)
+    orth = bob - float(bob @ alice) * alice
+    orth /= np.linalg.norm(orth)
+    borderline = 0.42 * alice + np.sqrt(1.0 - 0.42**2) * orth
+    res = m.score_embeddings(np.tile(borderline, (5, 1)))
+    assert res["verdict"] == "unsure"
+    assert res["unsure_reason"] and "uncertain band" in res["unsure_reason"]
+
+    # 2. Partial deepfake: 6 real frames + 3 impostor frames (median looks real, 33% drop below threshold -> "unsure")
+    mixed = np.vstack([person(rng, alice, 6, spread=0.03), person(rng, bob, 3, spread=0.03)])
+    res_partial = m.score_embeddings(mixed)
+    assert res_partial["verdict"] == "unsure"
+    assert "partial manipulation" in res_partial["unsure_reason"]
+
+
+def test_contrastive_adapter_refines_close_lookalike(tmp_path, rng):
+    alice = unit(rng)
+    orth = unit(rng)
+    orth = orth - float(orth @ alice) * alice
+    orth /= np.linalg.norm(orth)
+    # Close lookalike / voice clone with ~0.62 cosine to alice (above raw population floor)
+    clone = 0.62 * alice + np.sqrt(1.0 - 0.62**2) * orth
+
+    real_e = person(rng, alice, 20, spread=0.04)
+    clone_e = person(rng, clone, 12, spread=0.04)
+    m = PersonAnomaly.from_embeddings("alice", "face", real_e)
+    m.refine_with_negatives(real_e, clone_e)
+
+    # Save & reload preserves prototypes and adapter cleanly
+    p = m.save(tmp_path / "alice_refined.json")
+    loaded = PersonAnomaly.load(p)
+    assert loaded.adapter is not None and loaded.adapter["n_neg"] == 12
+
+    r_real = loaded.score_embeddings(person(rng, alice, 5, spread=0.04))
+    r_clone = loaded.score_embeddings(person(rng, clone, 5, spread=0.04))
+    assert r_real["verdict"] == "real" and r_real["adapter_fake_prob"] < 0.2
+    assert r_clone["verdict"] == "fake" and r_clone["adapter_fake_prob"] > 0.8
+
+
+def test_audiovisual_joint_model_roundtrip_and_verdicts(tmp_path, rng):
+    alice_f, bob_f = unit(rng, 128), unit(rng, 128)
+    alice_v, bob_v = unit(rng, 192), unit(rng, 192)
+    face_m = PersonAnomaly.from_embeddings("alice", "face", person(rng, alice_f, 16, spread=0.04))
+    voice_m = PersonAnomaly.from_embeddings("alice", "voice", person(rng, alice_v, 16, spread=0.04))
+    av = PersonAnomaly.from_submodels("alice", face_m, voice_m)
+
+    p = av.save(tmp_path / "alice.av.json")
+    loaded = PersonAnomaly.load(p)
+    assert loaded.kind == "audiovisual" and set(loaded.submodels) == {"face", "voice"}
+
+    class Stub:
+        def __init__(self, e): self.e = e
+        def embed_media(self, media, reference=None): return self.e, [0.0, 0.5, 1.0], 3
+
+    # Real face + real voice -> real
+    loaded.submodels["face"]._encoder = Stub(person(rng, alice_f, 3, spread=0.03))
+    loaded.submodels["voice"]._encoder = Stub(person(rng, alice_v, 3, spread=0.03))
+    pred_ok = loaded.predict("clip.mp4")
+    assert pred_ok.details["verdict"] == "real" and not pred_ok.is_fake
+
+    # Real face + cloned voice -> fake!
+    loaded.submodels["voice"]._encoder = Stub(person(rng, bob_v, 3, spread=0.03))
+    pred_voice_clone = loaded.predict("clip.mp4")
+    assert pred_voice_clone.details["verdict"] == "fake" and pred_voice_clone.is_fake
+    assert "voice" in pred_voice_clone.details["unsure_reason"]
+
+    # Real face + silent/no voice -> unsure (honest abstention when modality missing)
+    loaded.submodels["voice"]._encoder = Stub(np.zeros((0, 192), np.float32))
+    pred_missing = loaded.predict("clip.mp4")
+    assert pred_missing.details["verdict"] == "unsure" and pred_missing.threshold is None
+
+
+def test_studio_ui_has_audiovisual_record_and_refine():
+    html = (STUDIO / "index.html").read_text()
+    js = (STUDIO / "studio.js").read_text()
+    engine = (STUDIO / "engine.js").read_text()
+    assert 'data-v="audiovisual"' in html
+    assert 'id="record-real"' in html
+    assert 'id="refine-fakes"' in html
+    assert "fitPrototypes" in engine and "fitLogisticAdapter" in engine and "fitAudioVisual" in engine
+    assert "verdict-unsure" in (STUDIO / "studio.css").read_text()
+    assert "getUserMedia" in js and "refineWithNegatives" in js

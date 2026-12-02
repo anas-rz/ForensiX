@@ -39,8 +39,9 @@
           </label>
           <div class="field"><span>Learn their</span>
             <div class="segmented" role="group" aria-label="Modality" id="kind">
-              <button type="button" data-v="face" aria-pressed="true">Face · photos and video</button>
-              <button type="button" data-v="voice" aria-pressed="false">Voice · audio and video sound</button>
+              <button type="button" data-v="face" aria-pressed="true">Face · photos &amp; video</button>
+              <button type="button" data-v="voice" aria-pressed="false">Voice · audio &amp; sound</button>
+              <button type="button" data-v="audiovisual" aria-pressed="false">Both · face + voice</button>
             </div>
           </div>
         </div>
@@ -60,6 +61,7 @@
         </label>
         <div class="row small">
           <button type="button" class="small" id="folder-real">Choose a folder…</button>
+          <button type="button" class="small" id="record-real">Record 5s (Webcam / Mic)</button>
           <button type="button" class="small" id="clear-real" disabled>Clear</button>
           <span class="muted" id="real-status"></span>
         </div>
@@ -112,6 +114,7 @@
             <label class="field grow-field">Flag when similarity to the person is below <strong id="thr-val"></strong>
               <input type="range" id="thr" min="-0.2" max="1" step="0.001">
             </label>
+            <button type="button" class="small" id="refine-fakes" hidden>Refine with labelled fakes</button>
             <button type="button" class="small" id="thr-reset">Reset to the default</button>
             <button type="button" class="small" id="export-csv">Download CSV</button>
           </div>

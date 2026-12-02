@@ -284,3 +284,41 @@ def test_server_policies_and_localization_endpoint():
         # Unknown policy rejected with 400
         bad = c.post("/v1/detect", files={"file": ("edit.png", img_bytes)}, data={"policy": "nope"})
         assert bad.status_code == 400
+
+
+def test_policy_honors_unsure_from_identity_and_physics():
+    # 1. Borderline / unsure person-anomaly must escalate, never return "allow"/"real"
+    id_unsure = Prediction(
+        model="person-anomaly",
+        fake_prob=0.55,
+        threshold=0.637,
+        score_type="anomaly",
+        details={
+            "person": "alice",
+            "verdict": "unsure",
+            "unsure_reason": "Similarity 0.450 is inside the uncertain band [0.363, 0.560]",
+        },
+    )
+    out = evaluate_policy([id_unsure], policy="default")
+    assert out["verdict"] == "uncertain"
+    assert out["action"] == "escalate_human"
+    assert "person-anomaly" in out["evidence_summary"]["identity"]["uncertain"]
+    assert any("uncertain band" in r for r in out["reasons"])
+
+    # 2. Uncalibrated provisional physics alone must abstain honestly, never certify real
+    phys_unsure = Prediction(
+        model="phys-lighting",
+        fake_prob=0.1,
+        threshold=None,
+        score_type="anomaly",
+        details={
+            "scoring": "provisional",
+            "verdict": "unsure",
+            "unsure_reason": "Uncalibrated provisional priors cannot certify authenticity alone",
+        },
+    )
+    out_p = evaluate_policy([phys_unsure], policy="default")
+    assert out_p["verdict"] == "uncertain"
+    assert out_p["action"] == "escalate_human"
+    assert "phys-lighting" in out_p["evidence_summary"]["physics"]["uncertain"]
+    assert any("Uncalibrated provisional" in r for r in out_p["reasons"])

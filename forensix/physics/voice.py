@@ -112,8 +112,12 @@ class VoiceDetector(PhysicsAudioDetector):
             "longest_pause_free_s": float(max(runs)) if runs else float("nan"),
         }
         score, evidence = self.report(measured)
+        verdict, unsure_reason = self.verdict_of(score, evidence)
         return {
             "score": score,
+            "scoring": self.scoring,
+            "verdict": verdict,
+            "unsure_reason": unsure_reason,
             "constraints": evidence,
             "voice": {
                 "f0_median_hz": round(float(np.nanmedian(f0)), 1),

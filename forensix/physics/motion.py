@@ -136,9 +136,13 @@ class MotionDetector(PhysicsVideoDetector):
             "jaw_lip_coupling": jaw_lip_coupling(landmarks),
         }
         score, evidence = self.report(measured)
+        verdict, unsure_reason = self.verdict_of(score, evidence)
         worst = int(np.argmax(deformation))
         return {
             "score": score,
+            "scoring": self.scoring,
+            "verdict": verdict,
+            "unsure_reason": unsure_reason,
             "constraints": evidence,
             "timeline": {  # for localization: per-frame signals
                 "angular_speed_deg_s": np.round(speed, 2).tolist(),

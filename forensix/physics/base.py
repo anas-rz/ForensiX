@@ -81,6 +81,11 @@ class _PriorsMixin:
             return score(measured, self.reference, self.priors)
         return constraint_report(measured, self.priors)
 
+    def verdict_of(self, score: float, evidence: dict) -> tuple[str, str | None]:
+        from forensix.physics.reference import verdict_for
+
+        return verdict_for(score, self.scoring, evidence, detector_name=self.name)
+
 
 class PhysicsVideoDetector(_PriorsMixin):
     """Base for physdf video detectors: ``analyze(frames, fps)`` returns a dict
@@ -97,6 +102,10 @@ class PhysicsVideoDetector(_PriorsMixin):
         frames, fps = read_video(video)
         result = self.analyze(frames, fps)
         result.setdefault("scoring", self.scoring)
+        if "verdict" not in result:
+            v, reason = self.verdict_of(result["score"], result.get("constraints", {}))
+            result["verdict"] = v
+            result["unsure_reason"] = reason
         return Prediction(model=self.name, fake_prob=result["score"], threshold=self.decision_threshold,
                           score_type="anomaly", details=result)
 
@@ -119,6 +128,10 @@ class PhysicsAudioDetector(_PriorsMixin):
         x = load_audio(audio, self.sample_rate, sample_rate)
         result = self.analyze(x, self.sample_rate)
         result.setdefault("scoring", self.scoring)
+        if "verdict" not in result:
+            v, reason = self.verdict_of(result["score"], result.get("constraints", {}))
+            result["verdict"] = v
+            result["unsure_reason"] = reason
         return Prediction(model=self.name, fake_prob=result["score"], threshold=self.decision_threshold,
                           score_type="anomaly", details=result)
 

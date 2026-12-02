@@ -169,9 +169,13 @@ def _normalize_entry(name: str, raw: Prediction | Mapping[str, Any]) -> dict[str
             "score_type": raw.score_type,
             "threshold": raw.threshold,
             "label": d.get("label") if family == "provenance" else raw.label,
+            "model_verdict": d.get("verdict") if family != "provenance" else None,
+            "unsure_reason": d.get("unsure_reason"),
+            "scoring": d.get("scoring"),
             "provenance": prov,
             "confidence": conf,
         }
+    d = raw.get("details") or {}
     return {
         "name": name,
         "status": raw.get("status", "ok"),
@@ -180,6 +184,9 @@ def _normalize_entry(name: str, raw: Prediction | Mapping[str, Any]) -> dict[str
         "score_type": raw.get("score_type", "probability"),
         "threshold": raw.get("threshold"),
         "label": raw.get("label"),
+        "model_verdict": raw.get("verdict") or d.get("verdict"),
+        "unsure_reason": raw.get("unsure_reason") or d.get("unsure_reason"),
+        "scoring": raw.get("scoring") or d.get("scoring"),
         "provenance": raw.get("provenance"),
         "confidence": raw.get("confidence"),
     }
@@ -271,19 +278,34 @@ def evaluate_policy(
 
     id_mismatches: list[tuple[str, float]] = []
     id_matches: list[tuple[str, float]] = []
+    id_uncertain: list[tuple[str, str]] = []
     for e in id_entries:
         s = e.get("score")
-        if isinstance(s, (int, float)):
-            if e.get("label") == "fake":
+        mv = e.get("model_verdict")
+        if mv == "unsure":
+            id_uncertain.append((e["name"], e.get("unsure_reason") or "borderline identity score"))
+        elif isinstance(s, (int, float)):
+            if mv == "fake" or (mv is None and e.get("label") == "fake"):
                 id_mismatches.append((e["name"], float(s)))
-            elif e.get("label") == "real":
+            elif mv == "real" or (mv is None and e.get("label") == "real"):
                 id_matches.append((e["name"], float(s)))
 
     # -- Tier 3: Physics corroboration -------------------------------------------------------
     phys_flagged: list[tuple[str, float]] = []
+    phys_uncertain: list[tuple[str, str]] = []
+    phys_borderline: list[tuple[str, float, str]] = []
     for e in phys_entries:
-        if e.get("label") == "fake":
-            phys_flagged.append((e["name"], float(e.get("score") or 1.0)))
+        mv = e.get("model_verdict")
+        s = e.get("score")
+        score_f = float(s) if isinstance(s, (int, float)) else 0.0
+        if mv == "fake" or (mv is None and e.get("label") == "fake"):
+            phys_flagged.append((e["name"], score_f or 1.0))
+        elif mv == "unsure":
+            reason = e.get("unsure_reason") or "physics detector uncertain"
+            phys_uncertain.append((e["name"], reason))
+            is_ref = e.get("scoring") == "reference"
+            if (is_ref and score_f >= 0.85) or (not is_ref and score_f >= 0.5):
+                phys_borderline.append((e["name"], score_f, reason))
 
     # Aggregate statistical risk score
     all_risk_scores = list(det_scores) + [s for _, s in id_mismatches]
@@ -319,9 +341,11 @@ def evaluate_policy(
         "identity": {
             "mismatches": [n for n, _ in id_mismatches],
             "matches": [n for n, _ in id_matches],
+            "uncertain": [n for n, _ in id_uncertain],
         },
         "physics": {
             "anomalies": [n for n, _ in phys_flagged],
+            "uncertain": [n for n, _ in phys_uncertain],
         },
     }
 
@@ -394,15 +418,18 @@ def evaluate_policy(
             reasons.append(f"Identity mismatch on {n} (score {s:.2f})")
         return _result(pol.action_on_uncertain, "uncertain", max(s for _, s in id_mismatches), "medium", "identity")
 
-    # 2d. Uncertain / out-of-distribution / conflicting detectors
-    if det_uncertain or conflicts or (stat_risk is not None and stat_risk >= pol.uncertain_low):
+    # 2d. Uncertain / out-of-distribution / conflicting detectors or unsure identity
+    if det_uncertain or id_uncertain or conflicts or (stat_risk is not None and stat_risk >= pol.uncertain_low):
         for n, reason in det_uncertain:
             reasons.append(f"{n} returned {reason}")
+        for n, reason in id_uncertain:
+            reasons.append(f"{n} is unsure: {reason}")
         for c in conflicts:
             reasons.append(c)
         if not reasons and stat_risk is not None:
             reasons.append(f"Borderline risk score ({stat_risk:.2f})")
-        return _result(pol.action_on_uncertain, "uncertain", stat_risk, "low", "detector")
+        tier = "identity" if id_uncertain and not det_uncertain else "detector"
+        return _result(pol.action_on_uncertain, "uncertain", stat_risk, "low", tier)
 
     # 3. Corroborating editing / physics signals when detectors are low
     if prov_edited and pol.escalate_on_edited:
@@ -410,14 +437,19 @@ def evaluate_policy(
             reasons.append(msg)
         return _result("escalate_human", "uncertain", stat_risk or 0.4, "low", "provenance")
 
-    if phys_flagged and pol.escalate_on_physics_anomaly:
+    if (phys_flagged or phys_borderline) and pol.escalate_on_physics_anomaly:
         for n, _ in phys_flagged:
             reasons.append(f"Physics anomaly detected by {n}")
+        for n, _, msg in phys_borderline:
+            reasons.append(f"{n}: {msg}")
         return _result("escalate_human", "uncertain", stat_risk or 0.45, "low", "physics")
 
     # 4. No applicable scoring evidence at all
     if not det_entries and not id_entries:
-        reasons.append("No decisive provenance or detector evidence available")
+        for n, msg in phys_uncertain:
+            reasons.append(f"{n}: {msg}")
+        if not reasons:
+            reasons.append("No decisive provenance or detector evidence available")
         return _result(pol.action_on_uncertain, "uncertain", None, "low", "none")
 
     # 5. Clean / authentic verdict

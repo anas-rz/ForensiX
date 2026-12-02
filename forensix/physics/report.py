@@ -27,6 +27,7 @@ LAWS: dict[str, tuple[str, str]] = {
     "light_direction_jitter_deg": ("the scene light changes direction slowly", "deg between frames"),
     "shading_residual": ("the skin is shaded by one smooth light field", "relative residual"),
     "face_scene_coupling": ("the face's light follows the scene's brightness", "correlation"),
+    "boundary_color_discontinuity": ("skin colour and illuminant are continuous across the face boundary", "CIE Lab ΔE_ab"),
     "f0_jump_rate_per_s": ("vocal folds change pitch continuously", "jumps/s"),
     "jitter_percent": ("vocal-fold vibration is never perfectly periodic", "% jitter"),
     "hnr_db": ("real phonation carries turbulence noise", "dB HNR"),
@@ -53,6 +54,8 @@ STRONG = 0.5
 def _fmt(v) -> str:
     if v is None:
         return "n/a"
+    if isinstance(v, (list, tuple)) and len(v) == 2:
+        return f"{_fmt(v[0])}–{_fmt(v[1])}"
     return f"{v:.0f}" if 1000 <= abs(v) < 1e5 else f"{v:.3g}"
 
 
@@ -68,7 +71,7 @@ def _claims(result: dict) -> list[dict]:
             "constraint": key, "law": law, "unit": unit, "measured": e["measured"],
             "expected_range_start": e["expected_range_start"], "worse": e.get("worse", "higher"),
             "violation": e["violation"],
-            "prior": "calibrated on real media" if (e.get("prior") == "learned" or detector == "physdf") else "provisional",
+            "prior": "calibrated on real media" if (e.get("prior") in ("learned", "reference") or detector == "physdf") else "provisional",
             "real_rarity": e.get("real_rarity"),
             "where": [s for s in segments if s["constraint"] == k][:5],
         })
@@ -140,8 +143,9 @@ def to_markdown(report: dict) -> str:
     if report["claims"]:
         lines += ["## Findings", ""]
         for i, c in enumerate(report["claims"], 1):
+            cmp_word = "between" if c["worse"] == "both" else ("below" if c["worse"] == "higher" else "above")
             text = (f"{i}. **{c['law'][0].upper() + c['law'][1:]}.** Measured {_fmt(c['measured'])} {c['unit']}; "
-                    f"real media stay {'below' if c['worse'] == 'higher' else 'above'} {_fmt(c['expected_range_start'])} (violation {c['violation']:.2f}, "
+                    f"real media stay {cmp_word} {_fmt(c['expected_range_start'])} (violation {c['violation']:.2f}, "
                     f"range {c['prior']}; `{c['constraint']}`).")
             if c["real_rarity"] is not None:
                 text += f" Beyond {c['real_rarity']:.1%} of real clips."

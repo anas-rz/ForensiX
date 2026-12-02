@@ -37,12 +37,13 @@ EXCLUDE = {
 }
 BORDER = 0.08  # outer band of the frame used as "the surroundings"
 
-# Provisional; anchored above the baseline measured on a real photograph (tests/data)
-# with a static light: direction noise 2-5 deg, shading residual ~0.14.
+# Provisional; anchored above real moving-video p90 (SDFVD 47 real talking-head clips:
+# jitter p90 ~40 deg, shading residual p90 ~0.46) rather than a single static photo.
 PRIORS = {
-    "light_direction_jitter_deg": (6.0, 25.0),  # p90 frame-to-frame change
-    "shading_residual": (0.20, 0.40),  # RMS residual / mean skin luminance
+    "light_direction_jitter_deg": (42.0, 80.0),  # p90 frame-to-frame change
+    "shading_residual": (0.48, 0.70),  # RMS residual / mean skin luminance
     "face_scene_coupling": (0.5, 0.0),  # correlation; lower is worse
+    "boundary_color_discontinuity": (16.0, 32.0),  # CIE Lab chroma jump (a*, b*) across face-oval boundary
 }
 
 
@@ -131,6 +132,38 @@ def coupling(face_ambient: np.ndarray, scene: np.ndarray, min_rel_std: float = 0
     return float(np.corrcoef(a, s)[0, 1])
 
 
+def boundary_chroma_jump(frame: np.ndarray, landmarks_xy: np.ndarray) -> float:
+    """CIE Lab chromaticity jump ``sqrt(da^2 + db^2)`` between the inner face-oval rim
+    and adjacent similar-luminance outer perimeter skin (neck/jaw/ear). Returns NaN when
+    fewer than 100 comparable perimeter pixels exist (e.g. hair/beard/tight crop)."""
+    import cv2
+
+    h, w = frame.shape[:2]
+    poly = np.round(landmarks_xy[FACE_OVAL]).astype(np.int32)
+    face = np.zeros((h, w), np.uint8)
+    cv2.fillPoly(face, [poly], 1)
+    area = int(face.sum())
+    if area < 400:
+        return float("nan")
+    rad = max(3, int(round(0.04 * np.sqrt(area))))
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * rad + 1, 2 * rad + 1))
+    inner_ring = (face > 0) & (cv2.erode(face, k) == 0)
+    outer_ring = (cv2.dilate(face, k) > 0) & (face == 0)
+    if inner_ring.sum() < 100 or outer_ring.sum() < 100:
+        return float("nan")
+    lab = cv2.cvtColor(frame.astype(np.uint8), cv2.COLOR_RGB2LAB).astype(np.float32)
+    in_pix = lab[inner_ring]
+    out_pix = lab[outer_ring]
+    # Keep outer pixels with comparable luminance to inner skin (filters hair/dark background)
+    l_med = float(np.median(in_pix[:, 0]))
+    l_ok = np.abs(out_pix[:, 0] - l_med) <= max(20.0, 0.25 * l_med)
+    if l_ok.sum() < 100:
+        return float("nan")
+    in_ab = np.median(in_pix[:, 1:3], axis=0)
+    out_ab = np.median(out_pix[l_ok, 1:3], axis=0)
+    return float(np.linalg.norm(in_ab - out_ab))
+
+
 class LightingDetector(PhysicsVideoDetector):
     name = "phys-lighting"
     provisional_priors = PRIORS
@@ -141,24 +174,32 @@ class LightingDetector(PhysicsVideoDetector):
             raise ValueError("Face tracked in under 80% of frames")
         if len(frames) / fps < MIN_SECONDS:
             raise ValueError(f"Need at least {MIN_SECONDS:.0f} s of video")
-        coeffs, residuals, directions, scene = [], [], [], []
+        coeffs, residuals, directions, scene, bjumps = [], [], [], [], []
         for i, frame in enumerate(frames):
             scene.append(border_luminance(frame))
             if not track.valid[i]:
                 coeffs.append(np.full(9, np.nan)); residuals.append(np.nan); directions.append(np.full(3, np.nan))
+                bjumps.append(np.nan)
                 continue
-            light = fit_lighting(frame, fit_frame(track, i), track.landmarks[i, :, :2])
+            lms = track.landmarks[i, :, :2]
+            light = fit_lighting(frame, fit_frame(track, i), lms)
             coeffs.append(light["coeffs"]); residuals.append(light["residual"]); directions.append(light["direction"])
+            bjumps.append(boundary_chroma_jump(frame, lms))
         coeffs, directions = np.array(coeffs), np.array(directions)
-        residuals, scene = np.array(residuals), np.array(scene)
+        residuals, scene, bjumps = np.array(residuals), np.array(scene), np.array(bjumps)
         measured = {
             "light_direction_jitter_deg": direction_jitter(directions),
             "shading_residual": float(np.nanmedian(residuals)) if np.isfinite(residuals).any() else float("nan"),
             "face_scene_coupling": coupling(coeffs[:, 0], scene),
+            "boundary_color_discontinuity": float(np.nanmedian(bjumps)) if np.isfinite(bjumps).any() else float("nan"),
         }
         score, evidence = self.report(measured)
+        verdict, unsure_reason = self.verdict_of(score, evidence)
         return {
             "score": score,
+            "scoring": self.scoring,
+            "verdict": verdict,
+            "unsure_reason": unsure_reason,
             "constraints": evidence,
             "timeline": {
                 "light_direction": np.round(directions, 3).tolist(),
