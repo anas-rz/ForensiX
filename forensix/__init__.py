@@ -12,6 +12,7 @@ from pathlib import Path
 
 from forensix import audio, audiovisual, identity, image, physics, provenance, specialized, video  # noqa: F401  (registers models)
 from forensix.hub import cache_dir, fetch
+from forensix.policy import Policy, evaluate_policy, get_policy, list_policies
 from forensix.registry import ModelSpec, get_spec, list_models
 from forensix.types import Prediction
 
@@ -19,8 +20,12 @@ person = specialized
 
 __all__ = [
     "ModelSpec",
+    "Policy",
     "calibrate",
+    "evaluate_policy",
     "finetune",
+    "get_policy",
+    "list_policies",
     "Prediction",
     "cache_dir",
     "download",

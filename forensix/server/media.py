@@ -167,7 +167,7 @@ VIDEO_PHYSICS = {"phys-bloodflow", "phys-motion", "phys-lighting"}
 def applicable(name: str, family: str, info: MediaInfo) -> str | None:
     """None if ``name`` can score this media, else why not."""
     kind, sound = info.kind, info.kind == "audio" or info.has_audio
-    if family == "image":
+    if family in {"image", "localization"}:
         ok = kind == "image"
     elif family == "video" or name in VIDEO_PHYSICS:
         ok = kind == "video"

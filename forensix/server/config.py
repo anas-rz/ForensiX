@@ -38,6 +38,8 @@ class ServerConfig:
     options: dict[str, dict] = field(default_factory=dict)
     # fusion tables (forensix.fusion) served as models under these names, e.g. {"av-fusion": "/f/av.json"}
     fusions: dict[str, str] = field(default_factory=dict)
+    # optional default decision policy applied on /v1/detect* ("default", "kyc_strict", "newsroom_verify", ...)
+    default_policy: str | None = None
     default_models: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_MODELS.items()})
     # dynamic batching of concurrent requests for image and audio models
     max_batch: int = 16

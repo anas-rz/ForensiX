@@ -378,7 +378,7 @@ class ModelManager:
         # Reuse request-scoped decoded image/audio arrays when available so multi-model requests decode once
         model_input = path
         if media_ctx is not None:
-            if entry.family == "image" and media_ctx.info.kind == "image":
+            if entry.family in {"image", "localization"} and media_ctx.info.kind == "image":
                 model_input = media_ctx.image_rgb()
             elif entry.family == "audio":
                 model_input = media_ctx.audio_16k()

@@ -35,6 +35,7 @@ spec:
           - { path: /v1/benchmarks, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
           - { path: /v1/telemetry, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
           - { path: /v1/leaderboard, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
+          - { path: /v1/policies, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
           - { path: /docs, pathType: Prefix, backend: { service: { name: forensix-manager, port: { name: http } } } }
           - { path: /openapi.json, pathType: Exact, backend: { service: { name: forensix-manager, port: { name: http } } } }
           - { path: /, pathType: Exact, backend: { service: { name: forensix-manager, port: { name: http } } } }

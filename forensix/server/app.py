@@ -27,6 +27,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 import forensix
+from forensix.policy import evaluate_policy, get_policy, list_policies
 from forensix.server.audit import AuditLogger
 from forensix.server.auth import Actor, Authenticator
 from forensix.server.calibration import Jobs
@@ -116,6 +117,7 @@ class DetectUrlRequest(BaseModel):
     url: str = Field(..., description="HTTP(S), s3://, or gs:// URL to score (SSRF-checked)")
     models: list[str] | None = Field(None, description="Model names; default: by media type")
     identity: str | None = Field(None, description="Enrolled identity, for identity models")
+    policy: str | None = Field(None, description="Optional decision policy (default, kyc_strict, newsroom_verify, ...)")
     details: bool = Field(False, description="Include each model's evidence")
     segments: bool = Field(False, description="Include per-segment scores")
 
@@ -317,6 +319,11 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         return {"uptime_s": round(time.time() - state["started"], 1), "device": config.device,
                 "max_loaded": config.max_loaded, "models": manager.stats()}
 
+    @app.get("/v1/policies", tags=["service"], dependencies=[Depends(user)])
+    async def get_policies():
+        """Built-in decision policies usable with the ``policy`` parameter on ``/v1/detect*``."""
+        return {"default_policy": config.default_policy, "policies": list_policies()}
+
     # -- models ------------------------------------------------------------------
 
     def describe(name: str) -> dict:
@@ -467,21 +474,34 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             if detect_sem is not None:
                 detect_sem.release()
 
+    def resolve_policy(policy: str | None) -> str | None:
+        chosen = policy if policy is not None else config.default_policy
+        if not chosen:
+            return None
+        try:
+            return get_policy(chosen).name
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+
     def _detect_from_path_sync(raw: Path, filename: str | None, tmp: Path, models: list[str] | None,
                                identity: str | None, details: bool, segments: bool,
-                               actor: Actor | None = None, request_id: str | None = None) -> dict:
+                               actor: Actor | None = None, request_id: str | None = None,
+                               policy: str | None = None) -> dict:
         start = time.perf_counter()
         ctx, bounded = prepare_raw_sync(raw, filename, tmp)
         names = models or config.default_models.get(ctx.info.modality, [])
         results = [run_model_sync(n, ctx, identity, details, segments) for n in names]
+        results_map = dict(zip(names, results))
         elapsed = round(time.perf_counter() - start, 3)
         payload = {
             "id": uuid.uuid4().hex, "filename": filename, "sha256": ctx.sha256,
             "media": {"kind": ctx.info.kind, "has_audio": ctx.info.has_audio, "duration_s": ctx.info.duration_s,
                       "bounded": bounded},
-            "results": dict(zip(names, results)),
+            "results": results_map,
             "seconds": elapsed,
         }
+        if policy:
+            payload["verdict"] = evaluate_policy(results_map, policy)
         if actor is not None:
             audit.record(action="detect", actor=actor.id, tenant=actor.tenant, request_id=request_id,
                          resource=filename, sha256=ctx.sha256, models=names, seconds=elapsed)
@@ -489,24 +509,29 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
 
     async def detect_one(upload: UploadFile, models: list[str] | None, identity: str | None,
                          details: bool, segments: bool, budget: list[int] | None = None,
-                         actor: Actor | None = None, request_id: str | None = None) -> dict:
+                         actor: Actor | None = None, request_id: str | None = None,
+                         policy: str | None = None) -> dict:
         start = time.perf_counter()
         async with admit_detection():
             with tempfile.TemporaryDirectory(dir=config.tmp_dir) as tmp:
                 ctx, bounded = await prepare(upload, Path(tmp), budget=budget)
                 names = models or config.default_models.get(ctx.info.modality, [])
                 results = await asyncio.gather(*(run_model(n, ctx, identity, details, segments) for n in names))
+        results_map = dict(zip(names, results))
         elapsed = round(time.perf_counter() - start, 3)
         if actor is not None:
             audit.record(action="detect", actor=actor.id, tenant=actor.tenant, request_id=request_id,
                          resource=upload.filename, sha256=ctx.sha256, models=names, seconds=elapsed)
-        return {
+        payload = {
             "id": uuid.uuid4().hex, "filename": upload.filename, "sha256": ctx.sha256,
             "media": {"kind": ctx.info.kind, "has_audio": ctx.info.has_audio, "duration_s": ctx.info.duration_s,
                       "bounded": bounded},
-            "results": dict(zip(names, results)),
+            "results": results_map,
             "seconds": elapsed,
         }
+        if policy:
+            payload["verdict"] = evaluate_policy(results_map, policy)
+        return payload
 
     def parse_models(models: str | list[str] | None) -> list[str] | None:
         if not models:
@@ -532,13 +557,14 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         file: UploadFile = File(..., description="Image, video or audio"),
         models: str | None = Form(None, description="Comma-separated model names; default: by media type"),
         identity: str | None = Form(None, description="Enrolled identity, for identity models"),
+        policy: str | None = Form(None, description="Optional decision policy (default, kyc_strict, newsroom_verify, ...)"),
         details: bool = Form(False, description="Include each model's evidence"),
         segments: bool = Form(False, description="Include per-segment scores"),
         actor: Actor = Depends(detector_actor),
     ):
         """Score one file with the requested models (or the defaults for its media type)."""
         return await detect_one(file, parse_models(models), identity, details, segments,
-                                actor=actor, request_id=req_id(request))
+                                actor=actor, request_id=req_id(request), policy=resolve_policy(policy))
 
     @app.post("/v1/detect/batch", tags=["detect"])
     async def detect_batch(
@@ -546,6 +572,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         files: list[UploadFile] = File(...),
         models: str | None = Form(None),
         identity: str | None = Form(None),
+        policy: str | None = Form(None),
         details: bool = Form(False),
         segments: bool = Form(False),
         actor: Actor = Depends(detector_actor),
@@ -554,13 +581,14 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         if config.max_batch_files > 0 and len(files) > config.max_batch_files:
             raise HTTPException(413, f"Batch has {len(files)} files; limit is {config.max_batch_files}")
         names = parse_models(models)
+        pol = resolve_policy(policy)
         budget = [int(config.max_batch_mb * 1024 * 1024)] if config.max_batch_mb > 0 else None
         rid = req_id(request)
 
         async def one(f: UploadFile) -> dict:
             try:
                 return await detect_one(f, names, identity, details, segments, budget=budget,
-                                        actor=actor, request_id=rid)
+                                        actor=actor, request_id=rid, policy=pol)
             except HTTPException as e:
                 return {"filename": f.filename, "error": e.detail, "status_code": e.status_code}
 
@@ -570,6 +598,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     async def detect_url(req: DetectUrlRequest, request: Request, actor: Actor = Depends(detector_actor)):
         """Fetch media from an HTTP(S), s3://, or gs:// URL (with SSRF protection) and score it synchronously."""
         names = parse_models(req.models)
+        pol = resolve_policy(req.policy)
         start = time.perf_counter()
         async with admit_detection():
             with tempfile.TemporaryDirectory(dir=config.tmp_dir) as tmp:
@@ -585,21 +614,26 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                 run_names = names or config.default_models.get(ctx.info.modality, [])
                 results = await asyncio.gather(*(run_model(n, ctx, req.identity, req.details, req.segments)
                                                  for n in run_names))
+        results_map = dict(zip(run_names, results))
         elapsed = round(time.perf_counter() - start, 3)
         audit.record(action="detect.url", actor=actor.id, tenant=actor.tenant, request_id=req_id(request),
                      resource=filename, sha256=ctx.sha256, models=run_names, seconds=elapsed)
-        return {
+        payload = {
             "id": uuid.uuid4().hex, "filename": filename, "sha256": ctx.sha256,
             "media": {"kind": ctx.info.kind, "has_audio": ctx.info.has_audio, "duration_s": ctx.info.duration_s,
                       "bounded": bounded},
-            "results": dict(zip(run_names, results)),
+            "results": results_map,
             "seconds": elapsed,
         }
+        if pol:
+            payload["verdict"] = evaluate_policy(results_map, pol)
+        return payload
 
     @app.post("/v1/detect/async", tags=["detect"], status_code=202)
     async def detect_async_url(req: DetectAsyncRequest, request: Request, actor: Actor = Depends(detector_actor)):
         """Submit an asynchronous URL detection job with an optional signed webhook callback."""
         names = parse_models(req.models)
+        pol = resolve_policy(req.policy)
         try:
             validate_url(req.url, allow_private=config.allow_private_urls)
             if req.webhook_url:
@@ -615,7 +649,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                 raw, filename = fetch_url(req.url, tmp_path, config.max_upload_mb,
                                           config.url_fetch_timeout_s, config.allow_private_urls)
                 return _detect_from_path_sync(raw, filename, tmp_path, names, req.identity,
-                                              req.details, req.segments, actor=actor, request_id=rid)
+                                              req.details, req.segments, actor=actor, request_id=rid, policy=pol)
 
         job = detect_jobs.submit(
             _runner, source=req.url, actor=actor.id, tenant=actor.tenant,
@@ -629,6 +663,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         file: UploadFile = File(...),
         models: str | None = Form(None),
         identity: str | None = Form(None),
+        policy: str | None = Form(None),
         details: bool = Form(False),
         segments: bool = Form(False),
         webhook_url: str | None = Form(None),
@@ -637,6 +672,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     ):
         """Upload a file for asynchronous detection with an optional signed webhook callback."""
         names = parse_models(models)
+        pol = resolve_policy(policy)
         if webhook_url:
             try:
                 validate_url(webhook_url, allow_private=config.allow_private_urls,
@@ -656,7 +692,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
 
         def _runner() -> dict:
             return _detect_from_path_sync(raw, filename, staging, names, identity,
-                                          details, segments, actor=actor, request_id=rid)
+                                          details, segments, actor=actor, request_id=rid, policy=pol)
 
         job = detect_jobs.submit(
             _runner, source=filename or "upload", actor=actor.id, tenant=actor.tenant,
