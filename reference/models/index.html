@@ -47,8 +47,8 @@
       
         
         
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Plus+Jakarta+Sans:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        
+        <link rel="stylesheet" href="../../assets/external/fonts.googleapis.com/css.83cba793.css">
         <style>:root{--md-text-font:"Plus Jakarta Sans";--md-code-font:"JetBrains Mono"}</style>
       
     
@@ -2683,7 +2683,7 @@
 
 <h1 id="forensix">ForensiX<a class="headerlink" href="#forensix" title="Permanent link">&para;</a></h1>
 <p><strong>Stop deepfakes, voice clones, face swaps, and forged KYC documents in 60 seconds — with court-ready proof, zero chance-based guesses, zero data leaving your servers, and $0 license fees.</strong></p>
-<p><a href="https://colab.research.google.com/github/anas-rz/ForensiX/blob/main/notebooks/ForensiX_Get_Started.ipynb"><img alt="Open In Colab" src="https://colab.research.google.com/assets/colab-badge.svg" /></a> <a href="https://anas-rz.github.io/ForensiX/"><img alt="Documentation" src="https://img.shields.io/badge/docs-anas--rz.github.io%2FForensiX-blue" /></a> <a href="https://github.com/anas-rz/ForensiX/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/framework-MIT%20%28commercially%20clean%20weights%29-green" /></a> <a href="../leaderboard/"><img alt="Models: 41" src="https://img.shields.io/badge/models-41%20across%2010%20families-indigo" /></a></p>
+<p><a href="https://colab.research.google.com/github/anas-rz/ForensiX/blob/main/notebooks/ForensiX_Get_Started.ipynb"><img alt="Open In Colab" src="https://colab.research.google.com/assets/colab-badge.svg"></a> <a href="https://anas-rz.github.io/ForensiX/"><img alt="Documentation" src="https://img.shields.io/badge/docs-anas--rz.github.io%2FForensiX-blue"></a> <a href="https://github.com/anas-rz/ForensiX/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/framework-MIT%20%28commercially%20clean%20weights%29-green"></a> <a href="../leaderboard/"><img alt="Models: 41" src="https://img.shields.io/badge/models-41%20across%2010%20families-indigo"></a></p>
 <blockquote>
 <p><strong>One suspicious voice note can authorize a fraudulent wire transfer. One face-swapped selfie can bypass KYC. One false accusation can destroy an innocent person's reputation.</strong></p>
 <p>Most teams are forced to choose between $100K+/year black-box APIs that lock up their biometric data or fragile academic repos with research-only weights and coin-flip thresholds. <strong>ForensiX ends that trade-off.</strong> You get <strong>41 commercially clean models</strong>, real-data-calibrated physics, C2PA cryptographic provenance, pixel-level heatmaps, KYC PDF forensics, real-time WebSocket streaming, <strong>browser-only per-person training</strong>, and <strong>HMAC-signed court dossiers</strong> — all behind one API, running 100% on your own hardware or cloud.</p>
@@ -2716,9 +2716,9 @@
 <p><strong>ForensiX Shield</strong> is a free browser extension for Chrome, Edge and Brave that checks the media in front of you before you trust it. Right-click any image, video or audio clip on any website, or drop a file into the side panel, and ForensiX models answer on your own device in about a second. No account, no server, no upload: your media never leaves your browser.</p>
 <table>
   <tr>
-    <td width="33%"><img src="../../images/extension/ai-image.png" alt="ForensiX Shield flags a Stable Diffusion image as likely AI-generated: commfor-224 100% fake, safe 97.8% fake, with a pixel heatmap"><br><b>AI image</b>: a Stable Diffusion 2.1 picture is flagged by both image detectors, with a pixel heatmap to look at.</td>
-    <td width="33%"><img src="../../images/extension/real-photo.png" alt="ForensiX Shield finds no synthetic artifacts in NASA's 1969 portrait of Neil Armstrong"><br><b>Real photo</b>: NASA's 1969 Armstrong portrait passes (0.2% and 3.8% fake).</td>
-    <td width="33%"><img src="../../images/extension/voice-clone.png" alt="ForensiX Shield flags an ASVspoof spoofed voice clip as likely AI-generated: aasist-l 99.4% fake"><br><b>Cloned voice</b>: a spoofed ASVspoof clip is flagged by <code>aasist-l</code>, a 644 KB voice model.</td>
+    <td width="33%"><img src="../../images/extension/ai-image.webp" alt="ForensiX Shield flags a Stable Diffusion image as likely AI-generated: commfor-224 100% fake, safe 97.8% fake, with a pixel heatmap"><br><b>AI image</b>: a Stable Diffusion 2.1 picture is flagged by both image detectors, with a pixel heatmap to look at.</td>
+    <td width="33%"><img src="../../images/extension/real-photo.webp" alt="ForensiX Shield finds no synthetic artifacts in NASA's 1969 portrait of Neil Armstrong"><br><b>Real photo</b>: NASA's 1969 Armstrong portrait passes (0.2% and 3.8% fake).</td>
+    <td width="33%"><img src="../../images/extension/voice-clone.webp" alt="ForensiX Shield flags an ASVspoof spoofed voice clip as likely AI-generated: aasist-l 99.4% fake"><br><b>Cloned voice</b>: a spoofed ASVspoof clip is flagged by <code>aasist-l</code>, a 644 KB voice model.</td>
   </tr>
 </table>
 
@@ -3058,7 +3058,7 @@
 </tr>
 <tr>
 <td>Azure</td>
-<td><code>deploy/azure/deploy.sh aca</code> (or <code>aca-gpu</code>, <code>aks</code>, <code>aks-gpu</code>), or <a href="https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fanas-rz%2FForensiX%2Fmain%2Fdeploy%2Fazure%2Fcontainerapps.json"><img alt="Deploy to Azure" src="https://aka.ms/deploytoazurebutton" /></a></td>
+<td><code>deploy/azure/deploy.sh aca</code> (or <code>aca-gpu</code>, <code>aks</code>, <code>aks-gpu</code>), or <a href="https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fanas-rz%2FForensiX%2Fmain%2Fdeploy%2Fazure%2Fcontainerapps.json"><img alt="Deploy to Azure" src="https://aka.ms/deploytoazurebutton"></a></td>
 <td><a href="../../azure/">docs/azure.md</a></td>
 </tr>
 </tbody>
@@ -4310,7 +4310,7 @@ fraud investigators, identity teams, journalists and researchers. You can help i
 <li><strong>Cite it</strong> in your work: GitHub's "Cite this repository" button uses <a href="https://github.com/anas-rz/ForensiX/blob/main/CITATION.cff">CITATION.cff</a>.</li>
 </ul>
 <p>If ForensiX saved you time, a GitHub star helps others find it.</p>
-<p><a href="https://github.com/anas-rz/ForensiX/graphs/contributors"><img alt="Contributors" src="https://contrib.rocks/image?repo=anas-rz/ForensiX" /></a></p>
+<p><a href="https://github.com/anas-rz/ForensiX/graphs/contributors"><img alt="Contributors" src="https://contrib.rocks/image?repo=anas-rz/ForensiX"></a></p>
 <h2 id="license">License<a class="headerlink" href="#license" title="Permanent link">&para;</a></h2>
 <p>The ForensiX framework is released under the <a href="https://github.com/anas-rz/ForensiX/blob/main/LICENSE">MIT License</a>: the library, server, web
 console, deployment templates, scripts and documentation.</p>
