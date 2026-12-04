@@ -16,6 +16,7 @@ Start with proof on real files before committing a single line of production cod
 
 - **Zero install (browser GPU):** [Open the interactive Colab notebook](https://colab.research.google.com/github/anas-rz/ForensiX/blob/main/notebooks/ForensiX_Get_Started.ipynb)
 - **Protect yourself or anyone in 5 seconds (100% on-device):** Open **ForensiX Studio** (`/ui/studio/`) — record 5 seconds on your webcam/mic or drop real photos/clips to train a tiny personal face+voice deepfake detector right in your browser. **Nothing is ever uploaded.**
+- **Check what you see online, right where you see it:** Install the **[ForensiX Shield](#forensix-shield-a-second-opinion-on-any-image-or-voice-note)** browser extension — right-click any image, video or voice note on a website and get an on-device verdict in about a second.
 - **Local CLI (4 commands):**
 
 ### Try it on sample files
@@ -38,6 +39,48 @@ c2pa_tampered.jpg (image)
 *(Output abridged. First run downloads SHA-256 verified weights automatically.)*
 
 **[Try in Colab (0s install)](https://colab.research.google.com/github/anas-rz/ForensiX/blob/main/notebooks/ForensiX_Get_Started.ipynb)** · **[41-Model Leaderboard](LEADERBOARD.md)** · **[Full Docs](https://anas-rz.github.io/ForensiX/)** · **[1-Command Cloud Deploy](docs/cloud.md#managed-clouds)**
+
+## ForensiX Shield: a second opinion on any image or voice note
+
+**That viral photo in your feed. The urgent voice note from "your boss". Is it real?** Most people find out *after* they've shared it or acted on it.
+
+**ForensiX Shield** is a free browser extension for Chrome, Edge and Brave that checks the media in front of you before you trust it. Right-click any image, video or audio clip on any website, or drop a file into the side panel, and ForensiX models answer on your own device in about a second. No account, no server, no upload: your media never leaves your browser.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/extension/ai-image.png" alt="ForensiX Shield flags a Stable Diffusion image as likely AI-generated: commfor-224 100% fake, safe 97.8% fake, with a pixel heatmap"><br><b>AI image</b>: a Stable Diffusion 2.1 picture is flagged by both image detectors, with a pixel heatmap to look at.</td>
+    <td width="33%"><img src="docs/images/extension/real-photo.png" alt="ForensiX Shield finds no synthetic artifacts in NASA's 1969 portrait of Neil Armstrong"><br><b>Real photo</b>: NASA's 1969 Armstrong portrait passes (0.2% and 3.8% fake).</td>
+    <td width="33%"><img src="docs/images/extension/voice-clone.png" alt="ForensiX Shield flags an ASVspoof spoofed voice clip as likely AI-generated: aasist-l 99.4% fake"><br><b>Cloned voice</b>: a spoofed ASVspoof clip is flagged by <code>aasist-l</code>, a 644 KB voice model.</td>
+  </tr>
+</table>
+
+**What it checks, in the same three tiers as the framework:**
+
+1. **What the file says about itself:** C2PA Content Credentials, IPTC "AI-generated" declarations, and the tags that Stable Diffusion (Automatic1111, ComfyUI), Midjourney, DALL-E, Firefly, Sora, Suno, Udio and ElevenLabs leave behind.
+2. **What the pixels and the sound say:** `commfor-224` and `safe` for images and video frames, `aasist-l` for voices, all running in ONNX Runtime Web (WebGPU or WASM).
+3. **Corroboration:** voice physics (`phys-voice`), SRM+ELA pixel heatmaps, and your own **personal shield** from [Browser Studio](docs/guides/studio.md) to check whether a face or voice really belongs to the person you enrolled.
+
+When the detectors disagree or the evidence is weak, it says **"Unsure"** and gives the reason.
+
+**Tested on about 950 real-world files in Chrome** (real extension, real side panel, every browser score within 0.01 of the Python models):
+
+| What we gave it | What it said |
+|---|---|
+| 200 real face photos (FairFace) | 99% "no artifacts", **none called fake** |
+| 200 Stable Diffusion 2.1 images (ELSA) | 91% flagged as AI, **none called real** |
+| 150 cloned/synthetic voices (ASVspoof 2019 LA) | 88% flagged as AI |
+| 150 real voices (ASVspoof 2019 LA) | 89% "no artifacts", 1% wrongly flagged |
+| Speed on a laptop CPU | about 1 s per image, 1.3 s per voice clip, 4.5 s per video |
+
+**Know its limits.** The extension's small models do not catch face-swap videos yet (about half of SDFVD swaps came back "no artifacts"; use `gend-pe` in the Python API or server for those). Its voice model is tuned on clean studio speech, so it can flag real speech from audiobooks, old recordings or noisy rooms. Treat a "fake" on such audio as a reason to look closer, not as proof.
+
+**Install in 3 steps:**
+
+```bash
+python -m forensix.export --bundle extension/models --with-identity --fetch-ort extension/vendor/ort
+```
+
+Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension/` folder. To check that your browser scores files exactly like Python does, run `python scripts/check_extension.py photo.jpg voice.wav`. Full guide: [extension/README.md](extension/README.md).
 
 ---
 
@@ -124,7 +167,7 @@ Every channel — Python SDK, REST API, WebSocket live streams, Web Manager, and
 
 | Who You Are | Your Immediate Win with ForensiX |
 |---|---|
-| **Individuals, creators & executives** | Record 5 seconds in **Browser Studio** to build your own private face+voice deepfake shield — nothing ever leaves your device |
+| **Individuals, creators & executives** | Right-click a suspicious image or voice note with **ForensiX Shield**, and record 5 seconds in **Browser Studio** to build your own private face+voice deepfake shield — nothing ever leaves your device |
 | **Trust & safety, marketplaces & social platforms** | Block AI-generated profiles and face swaps at upload, honor C2PA `label_ai` (EU AI Act Art. 50), and recover stripped credentials via perceptual soft-bindings |
 | **Identity verification, fintech & KYC** | Stop face-swap liveness bypasses, detect forged bank-statement/paystub PDFs in 0.4 ms (`doc-pdf`), and enforce `kyc_strict` zero-tolerance escalation |
 | **Contact centers & fraud teams** | Stream live calls over `WS /v1/stream/audio` with `nes2net-x-itw` + `id-voice` (1.9% SASV-EER) before a cloned voice approves a transfer |

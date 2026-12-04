@@ -328,6 +328,70 @@ hide:
   </div>
 </section>
 
+<!-- ==================== 6b. FORENSIX SHIELD BROWSER EXTENSION ==================== -->
+<section class="fx-section fx-reveal" id="fx-shield">
+  <div class="fx-head">
+    <div class="fx-kicker">New · ForensiX Shield browser extension</div>
+    <h2>A second opinion on <span class="fx-serif">any</span> image or voice note.</h2>
+    <p>That viral photo in your feed. The urgent voice note from "your boss". Right-click it in Chrome, Edge or Brave and ForensiX checks it on your own device in about a second. No account, no server, no upload.</p>
+  </div>
+
+  <div class="fx-card">
+    <div class="fx-shield-grid">
+      <div class="fx-shield-copy">
+        <ul class="fx-steps-list" style="margin-top:0 !important;">
+          <li><span class="fx-step-num">1</span><span><strong>What the file says about itself.</strong> C2PA Content Credentials, IPTC "AI-generated" declarations, and the tags left by Stable Diffusion, Midjourney, DALL-E, Firefly, Sora, Suno, Udio and ElevenLabs.</span></li>
+          <li><span class="fx-step-num">2</span><span><strong>What the pixels and the sound say.</strong> <code>commfor-224</code> and <code>safe</code> for images and video frames, the 644 KB <code>aasist-l</code> for voices, all in ONNX Runtime Web (WebGPU or WASM).</span></li>
+          <li><span class="fx-step-num">3</span><span><strong>Corroboration.</strong> Voice physics, SRM+ELA pixel heatmaps, and your own personal shield from <a href="guides/studio/">Browser Studio</a>. When detectors disagree, it says <strong>Unsure</strong> and tells you why.</span></li>
+        </ul>
+
+        <div class="fx-shield-stats">
+          <div class="fx-roi-card">
+            <div class="fx-roi-kicker">Real face photos</div>
+            <div class="fx-roi-value">0 / 200</div>
+            <div class="fx-roi-sub">wrongly flagged (FairFace)</div>
+          </div>
+          <div class="fx-roi-card">
+            <div class="fx-roi-kicker">AI images</div>
+            <div class="fx-roi-value">91%</div>
+            <div class="fx-roi-sub">flagged, none called real (Stable Diffusion, ELSA)</div>
+          </div>
+          <div class="fx-roi-card">
+            <div class="fx-roi-kicker">Cloned voices</div>
+            <div class="fx-roi-value">88%</div>
+            <div class="fx-roi-sub">flagged, 1% of real voices wrongly (ASVspoof)</div>
+          </div>
+          <div class="fx-roi-card">
+            <div class="fx-roi-kicker">Speed</div>
+            <div class="fx-roi-value">1 s</div>
+            <div class="fx-roi-sub">per image on a laptop CPU</div>
+          </div>
+        </div>
+
+        <p class="fx-shield-note">Measured on about 950 real-world files with the real extension in Chrome; browser scores match the Python models to within 0.01. <strong>Limits:</strong> it does not catch face-swap videos yet (use <code>gend-pe</code> on the server), and its voice model can flag real speech from audiobooks, old recordings or noisy rooms.</p>
+
+        <div class="fx-code-bar">
+          <code>python -m forensix.export --bundle extension/models --with-identity --fetch-ort extension/vendor/ort</code>
+        </div>
+        <div class="fx-cta-row" style="margin-top:1rem;">
+          <a class="fx-btn fx-btn-primary" href="https://github.com/anas-rz/ForensiX/tree/main/extension">Install ForensiX Shield →</a>
+        </div>
+      </div>
+
+      <div class="fx-shield-shots">
+        <figure>
+          <img src="images/extension/ai-image.png" alt="ForensiX Shield flags a Stable Diffusion image as likely AI-generated: commfor-224 100% fake, safe 97.8% fake" loading="lazy">
+          <figcaption>AI image: flagged</figcaption>
+        </figure>
+        <figure>
+          <img src="images/extension/real-photo.png" alt="ForensiX Shield finds no synthetic artifacts in NASA's 1969 portrait of Neil Armstrong" loading="lazy">
+          <figcaption>Real photo: passes</figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ==================== 7. WEB CONSOLE SHOWCASE (MACOS WINDOW) ==================== -->
 <section class="fx-section fx-reveal" id="fx-showcase">
   <div class="fx-head">
@@ -392,6 +456,10 @@ hide:
     <a class="fx-dir-card" href="getting-started/">
       <div class="fx-dir-title">Quickstart &amp; Installation →</div>
       <div class="fx-dir-desc">Install, score your first file, and launch the API &amp; Web Manager in 10 minutes.</div>
+    </a>
+    <a class="fx-dir-card" href="https://github.com/anas-rz/ForensiX/tree/main/extension">
+      <div class="fx-dir-title">ForensiX Shield Browser Extension →</div>
+      <div class="fx-dir-desc">Right-click any image, video or voice note on a website and check it on your own device.</div>
     </a>
     <a class="fx-dir-card" href="guides/studio/">
       <div class="fx-dir-title">Browser Studio &amp; Per-Person Models →</div>

@@ -1457,3 +1457,58 @@ body {
   font-size: 0.9em;
   white-space: nowrap;   /* model names like id-motion shouldn't break at the hyphen */
 }
+
+/* ==========================================================================
+   13. FORENSIX SHIELD (browser extension) SECTION
+   ========================================================================== */
+
+.fx-shield-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.fx-shield-grid > * { min-width: 0; }
+
+.fx-shield-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 1.4rem 0 1rem;
+}
+
+.fx-shield-stats .fx-roi-value { font-size: 1.5rem; }
+
+.fx-shield-note {
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--fx-ink-3);
+  margin: 0 0 1rem !important;
+}
+
+.fx-shield-shots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fx-shield-shots figure { margin: 0 !important; }
+
+.fx-shield-shots img {
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--fx-border);
+  box-shadow: var(--fx-shadow-md);
+}
+
+.fx-shield-shots figcaption {
+  font-size: 0.72rem;
+  color: var(--fx-ink-3);
+  text-align: center;
+  margin-top: 6px;
+}
+
+@media (max-width: 980px) {
+  .fx-shield-grid { grid-template-columns: 1fr; }
+}

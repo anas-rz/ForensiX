@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ForensiX Shield — 100% Local AI Detector</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">F</span>
+      <div>
+        <div class="brand-name">ForensiX Shield</div>
+        <div class="privacy"><span class="dot"></span>100% On-Device · 0 bytes to cloud</div>
+      </div>
+    </div>
+    <span class="chip" id="engine-chip">Local DSP</span>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab is-active" data-tab="page">This Website</button>
+    <button type="button" class="tab" data-tab="file">Drop / Paste File</button>
+    <button type="button" class="tab" data-tab="models">Local Models</button>
+  </nav>
+
+  <div id="active-shield-bar" class="shield-bar" hidden>
+    <span>Personal Shield: <strong id="active-shield-name"></strong></span>
+    <button type="button" class="mini-btn" id="btn-clear-shield">Turn Off</button>
+  </div>
+
+  <main class="main">
+    <!-- TAB 1: Active Website Media Scanner -->
+    <section id="tab-page" class="pane is-active">
+      <div class="bar">
+        <button type="button" class="btn primary" id="btn-scan">Scan Page Media</button>
+        <span class="muted small" id="page-status">Click scan or right-click any image, video, or audio on a website.</span>
+      </div>
+      <div id="page-list" class="media-grid"></div>
+    </section>
+
+    <!-- TAB 2: Drop / Paste Local File -->
+    <section id="tab-file" class="pane">
+      <label class="drop" id="drop-zone" tabindex="0">
+        <input type="file" id="file-input" accept="image/*,video/*,audio/*" hidden>
+        <strong>Drop an image, video, or audio file</strong>
+        <span class="muted small">or click to choose · or press Ctrl+V to paste a screenshot</span>
+      </label>
+    </section>
+
+    <!-- TAB 3: Local ONNX Models Manager -->
+    <section id="tab-models" class="pane">
+      <p class="muted small" style="margin:0 0 12px;">
+        All models run strictly on your CPU/GPU via local WebGPU/WASM. Provenance, splice heatmaps, and calibrated
+        Stouffer Z voice physics work immediately; load ONNX weights below for full neural image, video &amp; voice detection.
+      </p>
+      <div id="model-list" class="model-list"></div>
+      <div class="card subtle" style="margin-top:12px;">
+        <div class="small strong">Personal Identity Shields (<code>*.forensix.json</code>)</div>
+        <p class="muted small" style="margin:4px 0 8px;">
+          Load a personal face, voice, or joint audiovisual shield created in ForensiX Browser Studio or Python
+          to verify whether media on any website actually matches that person.
+        </p>
+        <div id="shield-list" class="model-list" style="margin-bottom:8px;"></div>
+        <label class="btn secondary small-btn" for="shield-upload">Load *.forensix.json shield…</label>
+        <input type="file" id="shield-upload" accept=".json,application/json" multiple hidden>
+      </div>
+
+      <div class="card subtle" style="margin-top:12px;">
+        <div class="small strong">Load exported <code>.onnx</code> from your computer</div>
+        <p class="muted small" style="margin:4px 0 8px;">
+          Export once in Python: <code>python -m forensix.export --bundle extension/models --with-identity --fetch-ort extension/vendor/ort</code>
+          or select any <code>.onnx</code> model below (stored locally in IndexedDB).
+        </p>
+        <label class="btn secondary small-btn" for="onnx-upload">Load local .onnx file…</label>
+        <input type="file" id="onnx-upload" accept=".onnx" multiple hidden>
+      </div>
+    </section>
+
+    <!-- LIVE RESULT CARD -->
+    <section id="result-box" class="result" hidden>
+      <div class="result-head">
+        <div>
+          <div class="tier-label" id="res-tier"></div>
+          <div class="verdict-title" id="res-headline"></div>
+        </div>
+        <span class="verdict-badge" id="res-badge"></span>
+      </div>
+
+      <ul class="reasons" id="res-reasons"></ul>
+
+      <div id="res-visual" class="visual-wrap" hidden>
+        <div class="visual-bar">
+          <span class="small strong">Pixel Splice Localization (SRM + ELA)</span>
+          <button type="button" class="mini-btn" id="btn-toggle-heatmap">Show Heatmap</button>
+        </div>
+        <canvas id="res-canvas" class="preview-canvas"></canvas>
+      </div>
+
+      <div class="evidence" id="res-evidence"></div>
+
+      <div class="result-foot">
+        <span class="muted small" id="res-meta"></span>
+        <button type="button" class="mini-btn" id="btn-export-json">Export JSON Report</button>
+      </div>
+    </section>
+
+    <div id="busy" class="busy" hidden>
+      <span class="spinner"></span>
+      <span id="busy-text">Analyzing locally…</span>
+    </div>
+  </main>
+
+  <!-- Local vendored onnxruntime-web (loaded strictly from extension bundle, zero CDN) -->
+  <script src="vendor/ort/ort.min.js"></script>
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

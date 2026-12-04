@@ -132,3 +132,30 @@ def test_anomaly_prediction_and_summary_without_threshold():
     assert p.is_fake is None and p.label is None
     s = binary_summary([5.0, 4.0], [1.0, 2.0], threshold=None)
     assert s["auc"] == 1.0 and "balanced_acc" not in s
+
+
+def test_iso_30107_3_pad_metrics_single_and_multi_attack():
+    from forensix.metrics import binary_summary, bpcer_at_apcer, pad_metrics
+
+    # Single attack class: 1/4 fakes missed (APCER=0.25), 1/4 reals flagged (BPCER=0.25) -> ACER=HTER=0.25
+    fake = [0.9, 0.8, 0.7, 0.3]
+    real = [0.1, 0.2, 0.4, 0.6]
+    m = pad_metrics(fake, real, threshold=0.5)
+    assert m["standard"] == "ISO/IEC 30107-3"
+    assert m["apcer"] == 0.25 and m["bpcer"] == 0.25 and m["acer"] == 0.25 and m["hter"] == 0.25
+
+    # Multi-attack species (ISO/IEC 30107-3 worst-case APCER = max over PAIS)
+    # print: 0/2 missed (0.0); replay: 2/2 missed (1.0) -> APCER=1.0, overall miss=0.5, BPCER=0.25
+    # ACER = (1.0 + 0.25) / 2 = 0.625, HTER = (0.5 + 0.25) / 2 = 0.375
+    m2 = pad_metrics([0.9, 0.8, 0.3, 0.2], real, threshold=0.5, attack_labels=["print", "print", "replay", "replay"])
+    assert m2["apcer"] == 1.0 and m2["worst_attack"] == "replay"
+    assert m2["apcer_by_attack"] == {"print": 0.0, "replay": 1.0}
+    assert m2["acer"] == 0.625 and m2["hter"] == 0.375
+
+    # Operating-point BPCER @ APCER <= 5%: for cleanly separated distributions, BPCER=0.0
+    bp, thr = bpcer_at_apcer([0.8, 0.85, 0.9, 0.95], [0.1, 0.2, 0.3, 0.4], target_apcer=0.05)
+    assert bp == 0.0 and thr == pytest.approx(0.8)
+
+    # binary_summary also exposes ISO PAD fields when threshold is provided
+    bs = binary_summary(fake, real, threshold=0.5, attack_labels=["a", "a", "b", "b"])
+    assert bs["apcer"] == 0.5 and bs["bpcer"] == 0.25 and bs["acer"] == 0.375 and bs["worst_attack"] == "b"
