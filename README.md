@@ -48,9 +48,9 @@ c2pa_tampered.jpg (image)
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/images/extension/ai-image.png" alt="ForensiX Shield flags a Stable Diffusion image as likely AI-generated: commfor-224 100% fake, safe 97.8% fake, with a pixel heatmap"><br><b>AI image</b>: a Stable Diffusion 2.1 picture is flagged by both image detectors, with a pixel heatmap to look at.</td>
-    <td width="33%"><img src="docs/images/extension/real-photo.png" alt="ForensiX Shield finds no synthetic artifacts in NASA's 1969 portrait of Neil Armstrong"><br><b>Real photo</b>: NASA's 1969 Armstrong portrait passes (0.2% and 3.8% fake).</td>
-    <td width="33%"><img src="docs/images/extension/voice-clone.png" alt="ForensiX Shield flags an ASVspoof spoofed voice clip as likely AI-generated: aasist-l 99.4% fake"><br><b>Cloned voice</b>: a spoofed ASVspoof clip is flagged by <code>aasist-l</code>, a 644 KB voice model.</td>
+    <td width="33%"><img src="docs/images/extension/ai-image.webp" alt="ForensiX Shield flags a Stable Diffusion image as likely AI-generated: commfor-224 100% fake, safe 97.8% fake, with a pixel heatmap"><br><b>AI image</b>: a Stable Diffusion 2.1 picture is flagged by both image detectors, with a pixel heatmap to look at.</td>
+    <td width="33%"><img src="docs/images/extension/real-photo.webp" alt="ForensiX Shield finds no synthetic artifacts in NASA's 1969 portrait of Neil Armstrong"><br><b>Real photo</b>: NASA's 1969 Armstrong portrait passes (0.2% and 3.8% fake).</td>
+    <td width="33%"><img src="docs/images/extension/voice-clone.webp" alt="ForensiX Shield flags an ASVspoof spoofed voice clip as likely AI-generated: aasist-l 99.4% fake"><br><b>Cloned voice</b>: a spoofed ASVspoof clip is flagged by <code>aasist-l</code>, a 644 KB voice model.</td>
   </tr>
 </table>
 

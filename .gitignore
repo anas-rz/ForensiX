@@ -5,3 +5,6 @@ __pycache__/
 site/
 extension/models/*.onnx
 extension/vendor/ort/
+
+# privacy plugin: Google Fonts downloaded at docs build time
+docs/.cache/

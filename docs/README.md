@@ -380,11 +380,11 @@ hide:
 
       <div class="fx-shield-shots">
         <figure>
-          <img src="images/extension/ai-image.png" alt="ForensiX Shield flags a Stable Diffusion image as likely AI-generated: commfor-224 100% fake, safe 97.8% fake" loading="lazy">
+          <img src="images/extension/ai-image.webp" width="840" height="1830" alt="ForensiX Shield flags a Stable Diffusion image as likely AI-generated: commfor-224 100% fake, safe 97.8% fake" loading="lazy">
           <figcaption>AI image: flagged</figcaption>
         </figure>
         <figure>
-          <img src="images/extension/real-photo.png" alt="ForensiX Shield finds no synthetic artifacts in NASA's 1969 portrait of Neil Armstrong" loading="lazy">
+          <img src="images/extension/real-photo.webp" width="840" height="1690" alt="ForensiX Shield finds no synthetic artifacts in NASA's 1969 portrait of Neil Armstrong" loading="lazy">
           <figcaption>Real photo: passes</figcaption>
         </figure>
       </div>
@@ -417,7 +417,7 @@ hide:
       <span id="fx-ui-url">forensix.local/ui/</span>
       <span>MIT · self-hosted</span>
     </div>
-    <img id="fx-ui-img" class="fx-showcase-img" src="images/ui/overview.png" alt="ForensiX web manager overview dashboard">
+    <img id="fx-ui-img" class="fx-showcase-img" src="images/ui/overview.png" width="1440" height="1340" alt="ForensiX web manager overview dashboard">
     <div id="fx-ui-cap" class="fx-showcase-cap"></div>
   </div>
 </section>
@@ -433,12 +433,12 @@ hide:
   <div class="fx-card" style="display:flex;flex-direction:column;gap:2rem;">
     <!-- #only-light / #only-dark: Material shows the one matching the site's light/dark toggle -->
     <div>
-      <img alt="ForensiX architecture diagram" src="images/diagrams/architecture-light.svg#only-light" width="100%">
-      <img alt="ForensiX architecture diagram" src="images/diagrams/architecture-dark.svg#only-dark" width="100%">
+      <img alt="ForensiX architecture diagram" src="images/diagrams/architecture-light.svg#only-light" width="960" height="640" style="width:100%;height:auto">
+      <img alt="ForensiX architecture diagram" src="images/diagrams/architecture-dark.svg#only-dark" width="960" height="640" style="width:100%;height:auto">
     </div>
     <div>
-      <img alt="ForensiX data-to-production lifecycle diagram" src="images/diagrams/lifecycle-light.svg#only-light" width="100%">
-      <img alt="ForensiX data-to-production lifecycle diagram" src="images/diagrams/lifecycle-dark.svg#only-dark" width="100%">
+      <img alt="ForensiX data-to-production lifecycle diagram" src="images/diagrams/lifecycle-light.svg#only-light" width="960" height="330" style="width:100%;height:auto">
+      <img alt="ForensiX data-to-production lifecycle diagram" src="images/diagrams/lifecycle-dark.svg#only-dark" width="960" height="330" style="width:100%;height:auto">
     </div>
   </div>
 </section>

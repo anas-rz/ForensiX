@@ -14,13 +14,13 @@
   --fx-terminal-bar: #151822;
   --fx-ink: #111216;
   --fx-ink-2: #4b505e;
-  --fx-ink-3: #767b89;
+  --fx-ink-3: #5f6472;
   --fx-border: rgba(17, 18, 22, 0.085);
   --fx-border-strong: rgba(17, 18, 22, 0.16);
   --fx-accent: #1d4ed8;
   --fx-accent-2: #0f766e;
   --fx-accent-soft: rgba(29, 78, 216, 0.08);
-  --fx-good: #059669;
+  --fx-good: #047857;
   --fx-good-soft: rgba(5, 150, 105, 0.11);
   --fx-warn: #b45309;
   --fx-warn-soft: rgba(217, 119, 6, 0.13);
@@ -55,7 +55,7 @@
   --fx-terminal-bar: #0e111a;
   --fx-ink: #f3f4f8;
   --fx-ink-2: #a5acc0;
-  --fx-ink-3: #6f778d;
+  --fx-ink-3: #8790a6;
   --fx-border: rgba(255, 255, 255, 0.085);
   --fx-border-strong: rgba(255, 255, 255, 0.16);
   --fx-accent: #60a5fa;
@@ -1260,6 +1260,7 @@ body {
 
 .fx-showcase-img {
   width: 100%;
+  height: auto;
   display: block;
   transition: opacity 0.2s ease;
 }
@@ -1497,6 +1498,7 @@ body {
 
 .fx-shield-shots img {
   width: 100%;
+  height: auto;
   border-radius: 14px;
   border: 1px solid var(--fx-border);
   box-shadow: var(--fx-shadow-md);
@@ -1511,4 +1513,11 @@ body {
 
 @media (max-width: 980px) {
   .fx-shield-grid { grid-template-columns: 1fr; }
+}
+
+/* Footer links: Material colours them for its dark footer; ours is light in the light theme */
+.md-copyright a,
+html .md-footer-meta.md-typeset a {
+  color: var(--fx-ink-2);
+  text-decoration: underline;
 }

@@ -46,6 +46,15 @@ theme:
     repo: fontawesome/brands/github
     logo: material/shield-check-outline
 
+plugins:
+  - search
+  # self-host the Google Fonts at build time: no render-blocking request to a third party
+  - privacy:
+      cache_dir: docs/.cache/privacy   # fonts downloaded at build time (git-ignored)
+      assets_include:
+        - fonts.googleapis.com/*
+        - fonts.gstatic.com/*
+
 hooks:
   - docs/hooks.py   # adds README/LEADERBOARD/benchmarks to the site and fixes links that leave docs/
 
