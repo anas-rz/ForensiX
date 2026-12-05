@@ -1,0 +1,101 @@
+# Weekly adaptation for a ForensiX deployment (forensix.lifecycle), next to the server in the base
+# manifests. Optional add-on: apply it after an overlay.
+#
+#   kubectl -n forensix create secret generic forensix-hf --from-literal=HF_TOKEN=hf_...
+#   kubectl apply -k deploy/kubernetes/adapt
+#
+# It expects the servers to record predictions (forensix.monitoring) on the shared volume, one file per
+# replica, and to load models from the same hub. Add to the forensix-config ConfigMap's server.json:
+#
+#   "model_hub": "hf://your-org/forensix-models",
+#   "monitor_db": "/data/monitor/{hostname}.db",
+#   "monitor_keep_media_dir": "/data/monitor/media"
+#
+# Each run merges the replicas' stores, runs the unlabelled drift tests against each production
+# version's reference profile, and, when new labelled data supports it, recalibrates or fine-tunes,
+# gates the candidate on the golden set and promotes it only if every gate passed. Servers pick up a new
+# production version when they next load the model (restart the deployments to switch immediately).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: forensix-adapt
+  labels:
+    app.kubernetes.io/name: forensix
+    app.kubernetes.io/component: adapt
+spec:
+  schedule: "0 3 * * 1"          # Mondays 03:00
+  concurrencyPolicy: Forbid       # one writer to the hub at a time
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 4
+  failedJobsHistoryLimit: 4
+  jobTemplate:
+    spec:
+      backoffLimit: 0             # a failed run waits for next week (or a manual `kubectl create job --from`)
+      activeDeadlineSeconds: 43200
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: forensix
+            app.kubernetes.io/component: adapt
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: adapt
+              image: forensix
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -u
+                  python -m forensix.monitoring merge --into /data/monitor/all.db /data/monitor/*.db
+                  status=0
+                  for model in $ADAPT_MODELS; do
+                    python -m forensix.lifecycle --model "$model" --hub "$FORENSIX_HUB" \
+                      --store /data/monitor/all.db --new-data "$NEW_DATA" --golden "$GOLDEN" --replay "$REPLAY" \
+                      --mode "$MODE" --device "$DEVICE" --report "/data/monitor/reports/$(date +%F)-$model"
+                    code=$?
+                    case $code in 0|3|4) ;; *) status=$code ;; esac   # 3: not promoted, 4: needs labels
+                  done
+                  exit $status
+              env:
+                - name: FORENSIX_HUB
+                  value: hf://your-org/forensix-models
+                - name: ADAPT_MODELS
+                  value: "commfor nes2net-x-itw"
+                - name: NEW_DATA
+                  value: hf-dataset://your-org/forensix-new-media
+                - name: GOLDEN
+                  value: hf-dataset://your-org/forensix-golden
+                - name: REPLAY
+                  value: hf-dataset://your-org/forensix-replay
+                - name: MODE
+                  value: norm
+                - name: DEVICE
+                  value: cpu                # cuda with a GPU node pool (see overlays/*-gpu)
+                - name: FORENSIX_CACHE
+                  value: /data/weights
+                - name: HOME
+                  value: /tmp
+              envFrom:
+                - secretRef:
+                    name: forensix-hf
+              resources:
+                requests: { cpu: "4", memory: 8Gi }
+                limits: { memory: 16Gi }
+              volumeMounts:
+                - { name: data, mountPath: /data }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: forensix-data
+            - name: tmp
+              emptyDir: {}

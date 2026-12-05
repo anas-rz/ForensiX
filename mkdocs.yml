@@ -107,6 +107,7 @@ nav:
       - Physics forensics: guides/physics.md
       - Fine-tuning on your data: guides/finetuning.md
       - Parameter-efficient fine-tuning (PEFT): guides/peft.md
+      - "Monitoring, retraining and versioning": guides/lifecycle.md
       - Training models: guides/training.md
       - Extending ForensiX: guides/extending.md
       - Licensing and compliance: guides/licensing.md

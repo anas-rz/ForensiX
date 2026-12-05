@@ -1,0 +1,15 @@
+# Optional weekly adaptation CronJob (see cronjob.yaml). Apply after an overlay:
+#   kubectl apply -k deploy/kubernetes/adapt
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: forensix
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: forensix
+    includeSelectors: false
+resources:
+  - cronjob.yaml
+images:
+  - name: forensix
+    newName: ghcr.io/anas-rz/forensix
+    newTag: cpu-bundled

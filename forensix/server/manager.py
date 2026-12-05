@@ -10,7 +10,7 @@ import time
 from collections import OrderedDict
 from types import SimpleNamespace
 from concurrent.futures import Future
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -54,6 +54,8 @@ class Entry:
     hist_counts: list[int] = field(default_factory=lambda: [0] * (len(LATENCY_BUCKETS) + 1))
     hist_sum: float = 0.0
     hist_total: int = 0
+    hub_version: str | None = None   # the model_hub version serving, if any
+    tap: object = None               # monitoring: captures the detector's embedding while it scores
 
     def observe_latency(self, seconds: float) -> None:
         """Record one inference latency observation into Prometheus histogram buckets (caller holds stats_lock)."""
@@ -193,22 +195,46 @@ class Batcher:
         if self.entry.family == "audio":
             kwargs["sample_rate"] = 16000
         with self.entry.lock:
+            tap = self.entry.tap
+            if tap is not None:
+                tap.take()
             try:
                 preds = self.entry.detector.predict_batch(items, **kwargs)
             except Exception:
                 preds = None  # one bad file fails the whole batch: score one by one
             if preds is not None:
+                _attach_embeddings(preds, tap.take() if tap is not None else None)
                 for (_, future), pred in zip(batch, preds):
                     future.set_result(pred)
                 return
             for item, future in batch:
                 try:
+                    if tap is not None:
+                        tap.take()
                     if self.entry.family == "audio" and isinstance(item, np.ndarray):
-                        future.set_result(self.entry.detector.predict(item, sample_rate=16000))
+                        pred = self.entry.detector.predict(item, sample_rate=16000)
                     else:
-                        future.set_result(self.entry.detector.predict(item))
+                        pred = self.entry.detector.predict(item)
+                    _attach_embeddings([pred], tap.take() if tap is not None else None)
+                    future.set_result(pred)
                 except Exception as e:
                     future.set_exception(e)
+
+
+def _attach_embeddings(preds: list[Prediction], rows) -> None:
+    """Give each prediction the mean of its rows of tapped embeddings (``details["_embedding"]``; the
+    manager moves it to the monitor). Audio clips own one row per window. Skipped if rows don't map."""
+    if rows is None:
+        return
+    per_item = [max(1, len(p.segment_fake_probs)) for p in preds]
+    if len(preds) == 1:
+        per_item = [len(rows)]
+    if len(rows) != sum(per_item):
+        return
+    i = 0
+    for p, k in zip(preds, per_item):
+        p.details["_embedding"] = rows[i : i + k].mean(axis=0)
+        i += k
 
 
 class ModelManager:
@@ -229,6 +255,23 @@ class ModelManager:
         # table takes effect without reloading the model and calibration data is scored raw
         self.store = CalibrationStore(config.calibration_dir)
         self._static = {name: Calibration.load(path) for name, path in config.calibrations.items()}
+        self.hub = None
+        if config.model_hub:
+            from forensix.modelhub import ModelHub
+
+            self.hub = ModelHub(config.model_hub)
+        self.monitor = None
+        self._embeddings: "OrderedDict[tuple, np.ndarray]" = OrderedDict()
+        if config.monitor_db:
+            from forensix.monitoring import Monitor
+
+            refs = dict(config.monitor_references)
+            if config.monitor_reference_dir and Path(config.monitor_reference_dir).is_dir():
+                for f in Path(config.monitor_reference_dir).glob("*.npz"):
+                    refs.setdefault(f.stem, str(f))
+            self.monitor = Monitor(store=config.monitor_db, references=refs,
+                                   store_embeddings=config.monitor_embeddings,
+                                   keep_media_dir=config.monitor_keep_media_dir)
 
     def calibration(self, name: str) -> tuple[str, Calibration] | None:
         """``(version, table)`` in use for ``name``: the active fitted version, else the config's table."""
@@ -293,6 +336,14 @@ class ModelManager:
             detector = forensix.load_fusion(self.config.fusions[name], device=self.config.device)
         else:
             weights = self.config.weights.get(name)
+            hub_files = {}
+            if self.hub is not None and not weights:
+                hub_files = self.hub.pull(name, self.config.hub_stage)   # {} when the model has no version
+                weights = hub_files.get("weights")
+                if "calibration" in hub_files and name not in self._static:
+                    self._static[name] = Calibration.load(hub_files["calibration"])
+                if "reference" in hub_files and self.monitor is not None and self.monitor.reference(name) is None:
+                    self.monitor.set_reference(name, hub_files["reference"])
             if name in NEEDS_WEIGHTS and not weights:
                 raise LookupError(f"{name} has no pretrained weights; train it and set weights[{name!r}] "
                                   "in the server config")
@@ -305,6 +356,12 @@ class ModelManager:
         if hasattr(detector, "precision"):
             detector.precision = self.config.precision
         entry = Entry(name, family, detector)
+        if name not in self.config.fusions:
+            entry.hub_version = hub_files.get("version")
+        if self.monitor is not None and family in ("image", "audio", "video"):
+            from forensix.monitoring.features import try_tap
+
+            entry.tap = try_tap(detector)
         if family == "identity":
             gallery = self._gallery_path(name)
             if gallery and gallery.exists():
@@ -358,10 +415,25 @@ class ModelManager:
         """``(prediction, from_cache, calibration_version)``; ``raw`` skips calibration.
         Blocking: call it from a worker thread."""
         pred, cached = self._predict_raw(name, path, sha256, identity, media_ctx=media_ctx)
+        embedding = None
+        with self._results_lock:
+            embedding = self._embeddings.pop((sha256, name), None)
         cal = None if raw else self.calibration(name)
-        if cal is None:
-            return pred, cached, None
-        return CalibratedDetector(SimpleNamespace(name=name), cal[1]).calibrate(pred), cached, cal[0]
+        out = pred if cal is None else CalibratedDetector(SimpleNamespace(name=name), cal[1]).calibrate(pred)
+        if self.monitor is not None and not raw:   # raw: calibration jobs scoring datasets, not traffic
+            out = self._observe(name, out, path, sha256, embedding)
+        return out, cached, None if cal is None else cal[0]
+
+    def _observe(self, name: str, pred: Prediction, path: Path, sha256: str, embedding) -> Prediction:
+        try:
+            entry = self._entries.get(name)
+            summary = self.monitor.observe(name, pred, path, sha256=sha256, embedding=embedding,
+                                           version=(entry.hub_version if entry else None) or "registered",
+                                           source="server")
+        except Exception as e:   # monitoring must never fail a prediction
+            log.warning("monitoring %s failed: %r", name, e)
+            return pred
+        return replace(pred, details={**pred.details, "monitor": summary})
 
     def _predict_raw(self, name: str, path: Path, sha256: str, identity: str | None,
                      media_ctx=None) -> tuple[Prediction, bool]:
@@ -396,11 +468,17 @@ class ModelManager:
             elif entry.family == "audio" and isinstance(model_input, np.ndarray):
                 with entry.lock:
                     start = time.perf_counter()
+                    if entry.tap is not None:
+                        entry.tap.take()
                     pred = entry.detector.predict(model_input, sample_rate=16000)
+                    _attach_embeddings([pred], entry.tap.take() if entry.tap is not None else None)
             else:
                 with entry.lock:
                     start = time.perf_counter()
+                    if entry.tap is not None:
+                        entry.tap.take()
                     pred = entry.detector.predict(model_input)
+                    _attach_embeddings([pred], entry.tap.take() if entry.tap is not None else None)
         except Exception:
             failed = True
             raise
@@ -412,6 +490,12 @@ class ModelManager:
                 entry.observe_latency(elapsed)
                 if failed:
                     entry.errors += 1
+        emb = pred.details.pop("_embedding", None)   # never cached or returned: handed to the monitor
+        if emb is not None:
+            with self._results_lock:
+                self._embeddings[(sha256, name)] = emb
+                while len(self._embeddings) > 1024:
+                    self._embeddings.popitem(last=False)
         self._cache_put(key, pred)
         return pred, False
 

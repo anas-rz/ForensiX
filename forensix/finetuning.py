@@ -331,7 +331,7 @@ def _score_items(adapter, samples, n_items, batch_size) -> np.ndarray:
     return np.where(counts > 0, sums / np.maximum(counts, 1), np.nan)
 
 
-def finetune(model, dataset=None, real_media=None, fake_media=None, out: str | Path | None = None,
+def finetune(model, dataset=None, real_media=None, fake_media=None, out: str | Path | None = None, items=None,
              mode: str = "norm", epochs: int = 5, lr: float | None = None, batch_size: int = 16,
              val_fraction: float = 0.2, max_per_class: int | None = None, frames: int = 16,
              augment: bool = True, seed: int = 0, device: str = "cpu", cache_dir: str | Path | None = None,
@@ -339,7 +339,9 @@ def finetune(model, dataset=None, real_media=None, fake_media=None, out: str | P
              lora_target_pattern: str | None = None, log=print):
     """Fine-tune ``model`` (a name, or a loaded detector) and return ``(detector, report)``.
 
-    Saves the checkpoint to ``out`` (``.safetensors``) when given. See the module docstring.
+    Saves the checkpoint to ``out`` (``.safetensors``) when given. ``items`` is an alternative to
+    ``dataset``: a list of ``forensix.dataset.Item`` (path, label, group), e.g. drawn from several
+    sources by ``forensix.lifecycle``. See the module docstring.
     """
     import forensix
     from forensix.dataset import Item, extract_dataset, read_dataset
@@ -350,7 +352,9 @@ def finetune(model, dataset=None, real_media=None, fake_media=None, out: str | P
     rng = random.Random(seed)
     det = forensix.load(model, device=device) if isinstance(model, str) else model
     tmp = tempfile.TemporaryDirectory()
-    if dataset is not None:
+    if items is not None:
+        items = list(items)
+    elif dataset is not None:
         root = Path(dataset)
         if root.is_file():
             root = extract_dataset(root, Path(tmp.name) / "data")

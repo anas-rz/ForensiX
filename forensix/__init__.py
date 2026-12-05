@@ -69,14 +69,22 @@ def download(name: str, force: bool = False) -> Path | None:
 
 
 def load(name: str, device: str = "cpu", weights_path: str | Path | None = None,
-         calibration: str | Path | None = None, **options):
+         calibration: str | Path | None = None, hub: str | None = None, version: str = "production",
+         **options):
     """Build a detector with pretrained weights, downloading them if needed.
 
     Pass ``weights_path`` to use a local checkpoint (e.g. one you trained), and
     ``calibration`` to apply a calibration table (see ``forensix.calibration``).
+    ``hub`` loads a managed version instead: ``hub="hf://org/repo"`` (or a local
+    registry folder) and ``version`` (``"production"``, ``"candidate"``, ``"v3"``)
+    give the weights and calibration that ``forensix.modelhub`` stores.
     Other keyword arguments are model options, e.g. ``clip_score="max-window"``
     for the window-based audio-visual detectors.
     """
+    if hub is not None:
+        from forensix.modelhub import ModelHub
+
+        return ModelHub(hub).load(name, version, device=device, **options)
     spec = get_spec(name)
     path = Path(weights_path) if weights_path else download(name)
     finetuned = None

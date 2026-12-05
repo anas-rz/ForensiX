@@ -449,6 +449,8 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         }
         if calibration:
             result["confidence"] = confidence(pred, calibration)
+        if "monitor" in pred.details:   # novelty vs the model's reference: low p_value = unlike its training data
+            result["monitor"] = to_jsonable({k: v for k, v in pred.details["monitor"].items() if k != "record_id"})
         if family == "video" and not pred.segment_fake_probs:
             result.update(status="no_face", label=None)  # these models return 0.5 without a face
         if family == "provenance":  # evidence, not a score: the label is the check's own
@@ -1169,6 +1171,69 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         if (found := manager.store.version(model, version)) is None:
             raise HTTPException(404, f"{model} has no calibration version {version}")
         return to_jsonable({"table": found[0].to_dict(), "report": found[1]})
+
+    # -- distribution monitoring and model versions --------------------------------------------------
+
+    def monitor_or_409():
+        if manager.monitor is None or manager.monitor.store is None:
+            raise HTTPException(409, "Monitoring is off: set monitor_db in the server config")
+        return manager.monitor
+
+    @app.get("/v1/monitor", tags=["monitoring"], dependencies=[Depends(user)])
+    async def monitor_overview():
+        """Models with recorded predictions, and whether each has a reference profile."""
+        mon = monitor_or_409()
+        return {"models": [{"model": m, "reference": mon.reference(m).summary() if mon.reference(m) else None}
+                           for m in mon.store.models()]}
+
+    @app.get("/v1/monitor/{model}/timeline", tags=["monitoring"], dependencies=[Depends(user)])
+    async def monitor_timeline(model: str, bucket_days: float = Query(7, gt=0, le=90)):
+        """Per-bucket volume, mean score, flag rate, novelty rate, labelled accuracy and drift severity."""
+        return {"model": model, "timeline": await run_in_threadpool(monitor_or_409().store.timeline, model, bucket_days)}
+
+    @app.post("/v1/monitor/{model}/drift", tags=["monitoring"], dependencies=[Depends(shared_writer)])
+    async def monitor_drift(model: str, days: float = Query(7, gt=0, le=365), level: float = Query(0.01, gt=0, lt=1)):
+        """Test the last ``days`` of predictions against the model's reference profile (saved to history)."""
+        mon = monitor_or_409()
+        ref = mon.reference(model)
+        if ref is None:
+            raise HTTPException(409, f"{model} has no reference profile (monitor_references or its model_hub version)")
+        from forensix.monitoring import check_drift
+
+        return to_jsonable(await run_in_threadpool(check_drift, mon.store, model, ref, days, None, None, level))
+
+    @app.get("/v1/monitor/{model}/drift", tags=["monitoring"], dependencies=[Depends(user)])
+    async def monitor_drift_history(model: str, limit: int = Query(20, ge=1, le=500)):
+        return {"model": model, "reports": to_jsonable(monitor_or_409().store.drift_history(model, limit))}
+
+    @app.get("/v1/monitor/{model}/queue", tags=["monitoring"], dependencies=[Depends(user)])
+    async def monitor_queue(model: str, n: int = Query(50, ge=1, le=1000)):
+        """Unlabelled inputs most worth labelling: most novel first, then least certain."""
+        return {"model": model, "queue": to_jsonable(monitor_or_409().store.labelling_queue(model, n))}
+
+    class TruthLabel(BaseModel):
+        sha256: str = Field(..., min_length=64, max_length=64)
+        truth: Literal["real", "fake"]
+        source: str = "analyst"
+
+    @app.post("/v1/monitor/labels", tags=["monitoring"])
+    async def monitor_label(req: TruthLabel, request: Request, actor: Actor = Depends(shared_writer)):
+        """Ground truth for a file's predictions (used by drift accuracy and the next retraining)."""
+        n = monitor_or_409().store.set_truth(req.truth, sha256=req.sha256, source=req.source)
+        audit.record(action="monitor.label", actor=actor.id, request_id=req_id(request), tenant=actor.tenant,
+                     resource=req.sha256, truth=req.truth, updated=n)
+        return {"updated": n}
+
+    @app.get("/v1/hub/{model}", tags=["monitoring"], dependencies=[Depends(user)])
+    async def hub_model(model: str):
+        """The model's versions and stages in the configured model_hub."""
+        if manager.hub is None:
+            raise HTTPException(409, "No model_hub configured")
+        stages = await run_in_threadpool(manager.hub.stages, model)
+        versions = await run_in_threadpool(manager.hub.versions, model)
+        entry = manager._entries.get(model)
+        return to_jsonable({"model": model, "serving": entry.hub_version if entry else None,
+                            "stages": stages, "versions": versions})
 
     @app.post("/v1/fairness", tags=["fairness"], status_code=202, dependencies=[Depends(shared_writer)])
     async def start_fairness(req: FairnessRequest):

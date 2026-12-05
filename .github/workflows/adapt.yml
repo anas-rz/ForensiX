@@ -1,0 +1,94 @@
+# Weekly adaptation: for each model, evaluate production on newly labelled media and, if the evidence
+# supports it, recalibrate or fine-tune, gate the candidate against the golden set, push it to the model
+# hub and promote it only if every gate passed (forensix.lifecycle). Nothing here can make production
+# worse: a failing candidate stays a candidate, and `python -m forensix.modelhub HUB rollback MODEL`
+# undoes a promotion.
+#
+# Set up (Settings -> Secrets and variables -> Actions):
+#   secret   HF_TOKEN               write access to the hub repo and read access to the datasets
+#   variable FORENSIX_HUB           e.g. hf://your-org/forensix-models (a private model repo)
+#   variable FORENSIX_NEW_DATA      e.g. hf-dataset://your-org/forensix-new-media (ForensiX dataset format)
+#   variable FORENSIX_GOLDEN        e.g. hf-dataset://your-org/forensix-golden (fixed regression set)
+#   variable FORENSIX_REPLAY        e.g. hf-dataset://your-org/forensix-replay (earlier training data)
+#   variable FORENSIX_ADAPT_MODELS  JSON list, e.g. ["commfor", "aasist-l"]
+#
+# GitHub-hosted runners are CPU-only: fine for head/norm fine-tunes of small models. For larger models
+# use a self-hosted GPU runner (runs-on), or the Kubernetes CronJob in deploy/kubernetes/adapt/, which also
+# runs the unlabelled drift tests on the server's prediction store.
+name: adapt
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"   # Mondays 03:00 UTC
+  workflow_dispatch:
+    inputs:
+      models:
+        description: 'JSON list of models (default: vars.FORENSIX_ADAPT_MODELS)'
+        required: false
+      mode:
+        description: "Fine-tuning mode"
+        default: norm
+        type: choice
+        options: [head, norm, lora, full]
+      promote:
+        description: "Promote a candidate that passes every gate"
+        default: auto
+        type: choice
+        options: [auto, never]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adapt
+  cancel-in-progress: false
+
+jobs:
+  adapt:
+    if: vars.FORENSIX_HUB != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 1   # one writer to the hub at a time
+      matrix:
+        model: ${{ fromJSON(inputs.models || vars.FORENSIX_ADAPT_MODELS || '[]') }}
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      FORENSIX_CACHE: ${{ github.workspace }}/.forensix-cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/cache@v4
+        with:
+          path: .forensix-cache
+          key: forensix-weights-${{ matrix.model }}
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -e ".[finetune]" --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Adaptation cycle
+        id: cycle
+        run: |
+          set +e
+          python -m forensix.lifecycle --model "${{ matrix.model }}" --hub "${{ vars.FORENSIX_HUB }}" \
+            ${{ vars.FORENSIX_NEW_DATA && format('--new-data {0}', vars.FORENSIX_NEW_DATA) || '' }} \
+            ${{ vars.FORENSIX_GOLDEN && format('--golden {0}', vars.FORENSIX_GOLDEN) || '' }} \
+            ${{ vars.FORENSIX_REPLAY && format('--replay {0}', vars.FORENSIX_REPLAY) || '' }} \
+            --mode "${{ inputs.mode || 'norm' }}" --promote "${{ inputs.promote || 'auto' }}" \
+            --report "reports/${{ matrix.model }}"
+          code=$?
+          cat "reports/${{ matrix.model }}.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          case $code in
+            0) ;;
+            3) echo "::warning::${{ matrix.model }}: candidate pushed but not promoted (a gate failed); see the report" ;;
+            4) echo "::warning::${{ matrix.model }}: inputs drifted but there is not enough labelled data; label the queue" ;;
+            *) exit $code ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adapt-${{ matrix.model }}
+          path: reports/
+          if-no-files-found: ignore

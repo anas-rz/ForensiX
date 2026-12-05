@@ -866,7 +866,34 @@ python scripts/recalibrate.py update --calibration-dir calibrations/sdfvd --scor
 
 To recalibrate as fakes change, score each new batch of labelled media (e.g. weekly) with `eval_video_folder.py` and run `update --only-if-drift` on it. Do this from a scheduler, CI job or notebook. The drift check tests the false-alarm rate on new reals against `alpha` (binomial), the detection rate on new fakes against the calibration fakes (Fisher exact) and both score distributions (KS). `--group-regex` keeps related files, such as a real clip and its face swap, in the same fold.
 
-**Limits.** Calibration can't fix ranking: AUC is unchanged by any monotone map. When a new generator's fakes score like reals, `check` reports the drop in detection rate, but `update` can only trade false alarms for detections. That needs a retrained or different detector. Small calibration sets give noisy tables: the conformal threshold needs at least 1/`alpha` − 1 real scores (19 for `alpha` = 0.05), and more for a stable one.
+**Limits.** Calibration can't fix ranking: AUC is unchanged by any monotone map. When a new generator's fakes score like reals, `check` reports the drop in detection rate, but `update` can only trade false alarms for detections. That needs a retrained or different detector: see [monitoring and weekly retraining](#monitoring-and-weekly-retraining). Small calibration sets give noisy tables: the conformal threshold needs at least 1/`alpha` − 1 real scores (19 for `alpha` = 0.05), and more for a stable one.
+
+## Monitoring and weekly retraining
+
+New generators and codecs arrive every week, so ForensiX watches its own inputs and adapts in gated, versioned steps ([guide](docs/guides/lifecycle.md)):
+
+- **Every prediction is monitored** (`forensix.monitoring`). Two novelty scores are compared with the model version's reference profile:
+  - *statistical*: media features such as resolution, sharpness, noise, JPEG quality, loudness, clipping and bandwidth;
+  - *learned*: the detector's own penultimate embedding, captured for free while it scores.
+
+  Each becomes a conformal p-value, so `out_of_distribution` is a calibrated flag. Predictions, features and embeddings go to a SQLite store, and ground truth is added there when it arrives.
+- **Weekly drift tests need no labels:** KS/PSI per feature, score and flag-rate shift, embedding MMD, a classifier two-sample test, and the novelty rate. They return `stable`, `warning` or `shift`, with recommendations and a queue of what to label first.
+- **The weekly cycle** (`forensix.lifecycle`) decides between no change, recalibrating and fine-tuning:
+  - it fine-tunes on new data plus replayed old data, so the model doesn't forget the old fakes;
+  - it gates the candidate against production on a golden set it never trained on;
+  - it promotes the candidate only if every gate passes.
+- **Versions live on the Hugging Face Hub** (`forensix.modelhub`): weights, calibration, reference and report per version, with `candidate`, `production` and `previous` stages and a one-call rollback. Downloads are SHA-256-checked.
+
+```python
+det = forensix.load("commfor", hub="hf://your-org/forensix-models")          # production version
+```
+
+```bash
+python -m forensix.lifecycle --model commfor --hub hf://your-org/forensix-models --store predictions.db \
+    --new-data hf-dataset://your-org/new-media --golden golden.zip --replay replay.zip --device cuda
+```
+
+On real data, the monitor flagged 100% of LibriSpeech audiobook clips as out-of-distribution for `aasist-l`, against 3.3% of in-distribution ASVspoof clips. The cycle then fine-tuned the model with replay, raising its AUC on held-out new data from 0.878 to 0.995 with no loss on the golden set. A weaker `norm`-mode candidate was blocked by the gates. Schedule it with `.github/workflows/adapt.yml` or the Kubernetes CronJob in `deploy/kubernetes/adapt/`.
 
 ## Fusion
 
@@ -977,6 +1004,9 @@ forensix/
 ├── metrics.py         # EER (ASVspoof-compatible), ROC-AUC, AP
 ├── calibration.py     # Platt scaling, conformal thresholds and prediction sets, drift checks
 ├── fusion.py          # fuse several detectors' scores into one (logistic regression)
+├── monitoring/        # per-input novelty (media features + embeddings), drift tests, prediction store
+├── modelhub.py        # versioned models on the Hugging Face Hub: stages, promotion, rollback
+├── lifecycle.py       # weekly cycle: drift -> decide -> recalibrate / fine-tune -> gates -> promote
 ├── batch.py           # BatchRunner: batched, multi-worker GPU inference (image, audio, GenD; others via predict)
 ├── kernels.py         # fused uint8 -> normalized CHW kernel (Triton, bit-exact to torchvision)
 ├── types.py           # Prediction

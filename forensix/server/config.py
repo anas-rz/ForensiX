@@ -102,6 +102,23 @@ class ServerConfig:
     metrics: bool = True
     # require API/admin auth on /metrics when auth is enabled (off by default for internal Prometheus scrapes)
     metrics_auth: bool = False
+    # versioned models (forensix.modelhub): "hf://org/repo" or a registry folder. Models without an
+    # explicit weights[...] entry load the stage below (weights, calibration and reference profile)
+    model_hub: str | None = None
+    hub_stage: str = "production"
+    # distribution monitoring (forensix.monitoring): every prediction is recorded in this SQLite store
+    # with its media features, the detector's embedding and a novelty p-value against the model's
+    # reference profile. None disables monitoring
+    monitor_db: str | None = None
+    # reference profiles: {"commfor": "refs/commfor.npz"}, and/or a folder of <model>.npz files
+    # (a model_hub version's own reference is used when neither has one)
+    monitor_references: dict[str, str] = field(default_factory=dict)
+    monitor_reference_dir: str | None = None
+    # keep the files of out-of-distribution inputs here (named by SHA-256) so analysts can label them
+    # for the next retraining; None keeps no media
+    monitor_keep_media_dir: str | None = None
+    # store the detector's embedding with each prediction (~1-2 KB each; needed for embedding drift tests)
+    monitor_embeddings: bool = True
 
     @classmethod
     def load(cls, path: str | Path | None = None, **overrides) -> "ServerConfig":
