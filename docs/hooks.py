@@ -94,3 +94,35 @@ def _target(url: str, here: str, base: str) -> str:
         kind = "tree" if (ROOT / resolved).is_dir() else "blob"
         return f"{REPO}/{kind}/{BRANCH}/{resolved}{suffix}"
     return posixpath.relpath(site_path, base) + suffix
+
+
+# Preload the two fonts the landing hero paints with. The privacy plugin downloads Google Fonts into
+# assets/external/ under generated names, so the files are found after the build. Without the preload
+# the hero text paints in a fallback font and reflows when the web font lands (layout shift, late LCP).
+_PRELOAD_FONTS = (("Plus Jakarta Sans", "normal"), ("Instrument Serif", "italic"))
+
+
+def on_post_build(config):
+    site = Path(config["site_dir"])
+    hrefs = []
+    for css in sorted((site / "assets/external/fonts.googleapis.com").glob("*.css")):
+        text = css.read_text()
+        for family, style in _PRELOAD_FONTS:
+            for block in re.findall(r"/\*\s*latin\s*\*/\s*@font-face\s*{[^}]*}", text):
+                if f"'{family}'" in block and f"font-style: {style}" in block:
+                    url = re.search(r"url\(([^)]+)\)", block).group(1)
+                    path = (css.parent / url).resolve().relative_to(site.resolve()).as_posix()
+                    if path not in hrefs:
+                        hrefs.append(path)
+                    break
+    if not hrefs:
+        return
+    for page in site.rglob("*.html"):
+        html = page.read_text()
+        if "</head>" not in html or 'rel="preload" as="font"' in html:
+            continue
+        up = posixpath.relpath(".", page.parent.relative_to(site).as_posix())
+        used = [h for h in hrefs if "instrumentserif" not in h or "fx-serif" in html]   # serif: landing page only
+        tags = "".join(f'<link rel="preload" as="font" type="font/woff2" crossorigin href="{posixpath.join(up, h)}">'
+                       for h in used)
+        page.write_text(html.replace("</head>", tags + "</head>", 1))

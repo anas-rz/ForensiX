@@ -145,7 +145,7 @@ hide:
             <span>Monthly media checks</span>
             <span id="fx-vol-out" class="fx-slider-val">250,000 / mo</span>
           </div>
-          <input id="fx-vol" class="fx-slider" type="range" min="10" max="2000" step="10" value="250">
+          <input id="fx-vol" class="fx-slider" aria-label="Monthly media checks" type="range" min="10" max="2000" step="10" value="250">
         </div>
 
         <div class="fx-slider-group">
@@ -153,7 +153,7 @@ hide:
             <span>Typical commercial API rate</span>
             <span id="fx-price-out" class="fx-slider-val">$0.025 / check</span>
           </div>
-          <input id="fx-price" class="fx-slider" type="range" min="5" max="80" step="5" value="25">
+          <input id="fx-price" class="fx-slider" aria-label="Typical commercial API rate" type="range" min="5" max="80" step="5" value="25">
         </div>
 
         <div class="fx-equation-card">
@@ -250,7 +250,7 @@ hide:
         <button type="button" class="fx-pill" data-fam="docloc">PDF &amp; Heatmaps</button>
         <button type="button" class="fx-pill" data-fam="audiovisual">Audio-Visual</button>
       </div>
-      <input type="search" id="fx-exp-search" class="fx-search" placeholder="Search model, dataset, or metric…">
+      <input type="search" id="fx-exp-search" class="fx-search" aria-label="Search models" placeholder="Search model, dataset, or metric…">
     </div>
 
     <div class="fx-model-grid" id="fx-exp-grid"></div>
