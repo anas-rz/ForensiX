@@ -1,12 +1,25 @@
 /* ForensiX Interactive Experience (vanilla JS, zero dependencies) */
 (function () {
   function initAll() {
+    nameMaterialControls();
     initScrollReveal();
     initSimulator();
     initCalculator();
     initModelExplorer();
     initRolePicker();
     initShowcase();
+  }
+
+  /* Material's search overlay (role="dialog") and table-of-contents toggle ship without an accessible name */
+  function nameMaterialControls() {
+    var search = document.querySelector(".md-search[role='dialog']");
+    if (search && !search.hasAttribute("aria-label")) search.setAttribute("aria-label", "Search");
+    ["__drawer", "__search", "__toc"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && !el.hasAttribute("aria-label")) {
+        el.setAttribute("aria-label", { __drawer: "Navigation", __search: "Search", __toc: "Table of contents" }[id]);
+      }
+    });
   }
 
   function copyText(text, btn) {
