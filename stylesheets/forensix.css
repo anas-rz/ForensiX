@@ -1534,3 +1534,42 @@ html .md-footer-meta.md-typeset a {
   color: var(--fx-ink-2);
   text-decoration: underline;
 }
+
+/* ==========================================================================
+   14. COMPARISON TABLE
+   ========================================================================== */
+
+.fx-compare-card { margin-top: 1.4rem; }
+.fx-compare-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.md-typeset table.fx-compare {
+  display: table;
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  margin: 0 0 1rem;
+}
+.md-typeset table.fx-compare caption {
+  caption-side: bottom;
+  text-align: left;
+  font-size: 0.7rem;
+  color: var(--fx-ink-3);
+  padding-top: 0.5rem;
+}
+.md-typeset table.fx-compare th,
+.md-typeset table.fx-compare td {
+  padding: 0.6rem 0.7rem;
+  border-bottom: 1px solid var(--fx-border-strong);
+  vertical-align: top;
+  text-align: left;
+}
+.md-typeset table.fx-compare thead th { font-weight: 760; color: var(--fx-ink); }
+.md-typeset table.fx-compare thead small { font-weight: 500; color: var(--fx-ink-3); }
+.md-typeset table.fx-compare tbody th { font-weight: 700; color: var(--fx-ink); white-space: nowrap; }
+.md-typeset table.fx-compare td:nth-child(2),
+.md-typeset table.fx-compare thead th:nth-child(2) {
+  background: var(--fx-good-soft);
+  color: var(--fx-ink);
+  font-weight: 600;
+}

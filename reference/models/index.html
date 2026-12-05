@@ -680,6 +680,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -936,6 +940,62 @@
     
   
     Parameter-efficient fine-tuning (PEFT)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring, retraining and versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/probabilistic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Probability-aware voice detectors
   
 
     
@@ -1691,6 +1751,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#every-detector-decays-forensix-tells-you-when-and-adapts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Every detector decays. ForensiX tells you when, and adapts.
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Every detector decays. ForensiX tells you when, and adapts.">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-forensix-compares" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How ForensiX compares
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-you-get-for-your-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you get for your time
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-grand-slam-forensics-stack-everything-included-0-license-fee" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1921,6 +2020,28 @@
     <span class="md-ellipsis">
       
         Calibration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring-and-weekly-retraining" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monitoring and weekly retraining
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#probability-aware-voice-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Probability-aware voice models
       
     </span>
   </a>
@@ -2340,6 +2461,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#every-detector-decays-forensix-tells-you-when-and-adapts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Every detector decays. ForensiX tells you when, and adapts.
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Every detector decays. ForensiX tells you when, and adapts.">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-forensix-compares" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How ForensiX compares
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-you-get-for-your-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you get for your time
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-grand-slam-forensics-stack-everything-included-0-license-fee" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2577,6 +2737,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#monitoring-and-weekly-retraining" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monitoring and weekly retraining
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#probability-aware-voice-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Probability-aware voice models
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#fusion" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2766,6 +2948,132 @@
 </code></pre></div>
 <p>Then open <code>chrome://extensions</code>, turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and choose the <code>extension/</code> folder. To check that your browser scores files exactly like Python does, run <code>python scripts/check_extension.py photo.jpg voice.wav</code>. Full guide: <a href="https://github.com/anas-rz/ForensiX/blob/main/extension/README.md">extension/README.md</a>.</p>
 <hr />
+<h2 id="every-detector-decays-forensix-tells-you-when-and-adapts">Every detector decays. ForensiX tells you when, and adapts.<a class="headerlink" href="#every-detector-decays-forensix-tells-you-when-and-adapts" title="Permanent link">&para;</a></h2>
+<p>In 2025, researchers collected the deepfakes people actually shared in 2024 and tested detectors on them (<a href="https://arxiv.org/abs/2503.02857">Deepfake-Eval-2024</a>). The best open-source models lost <strong>45% to 50% of their AUC</strong> compared with the academic benchmarks they were trained on. Commercial detectors held up better: the leading one reached about <strong>82% accuracy</strong>, against 61% to 69% for fine-tuned open models. None matched trained forensic analysts.</p>
+<p>So the real question is not which detector is perfect, because none is. It is:</p>
+<ol>
+<li><strong>Does it know when it is out of its depth?</strong></li>
+<li><strong>How fast does it learn the new fakes?</strong></li>
+</ol>
+<p>ForensiX is built around both questions:</p>
+<ul>
+<li><strong>It says how far each input is from its training data.</strong> Every prediction gets novelty p-values from statistical media features and from the detector's own embedding. For voice detectors, a <a href="#probability-aware-voice-models">probabilistic head</a> (SNGP from <a href="https://github.com/anas-rz/keras-proba">keras-proba</a>) adds a posterior variance that grows away from the training data, a conformal prediction set and a <code>trust</code> level. "Both labels are plausible" or "unlike anything I was trained on" is an answer you can route to a person.</li>
+<li><strong>It adapts every week without risking production.</strong> Drift tests run without labels. Retraining replays old data so the model keeps the old fakes. Each candidate is gated against a golden set before promotion. Versions live on the Hugging Face Hub with one-call rollback (<a href="#monitoring-and-weekly-retraining">how</a>).</li>
+</ul>
+<h3 id="how-forensix-compares">How ForensiX compares<a class="headerlink" href="#how-forensix-compares" title="Permanent link">&para;</a></h3>
+<p>Based on vendors' public pages and press coverage, December 2026. Products change, so check current terms before you buy.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><strong>ForensiX</strong></th>
+<th>Hosted detection APIs (e.g. Reality Defender, Hive)</th>
+<th>Enterprise platforms (e.g. Sensity, Intel FakeCatcher)</th>
+<th>Open-source research code (incl. the TrueMedia.org release)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Where your media goes</strong></td>
+<td>Nowhere: your servers, an air-gapped cluster, or the user's browser</td>
+<td>Uploaded to the vendor's cloud</td>
+<td>Sensity: cloud or on-premise. FakeCatcher: a server with a web platform</td>
+<td>Your hardware</td>
+</tr>
+<tr>
+<td><strong>Price</strong></td>
+<td>$0 license (MIT); you pay for compute</td>
+<td>Usage-based. Reality Defender's free API tier: 50 image scans a month; audio and video are paid. Hive lists per-request prices with a free daily limit</td>
+<td>Quoted per customer</td>
+<td>Free</td>
+</tr>
+<tr>
+<td><strong>Modalities</strong></td>
+<td>Image, video, audio, audio-visual sync, identity, documents, provenance (41 models)</td>
+<td>Reality Defender: image, audio, video, text. Hive: image, video, audio</td>
+<td>Sensity: video, image, audio. FakeCatcher: video</td>
+<td>Usually one modality per repository. TrueMedia.org released image, video and audio models (MIT)</td>
+</tr>
+<tr>
+<td><strong>Code and weights you can inspect</strong></td>
+<td>All of them</td>
+<td>No</td>
+<td>No</td>
+<td>Yes; many research weights are non-commercial</td>
+</tr>
+<tr>
+<td><strong>Commercial use of the weights</strong></td>
+<td>Every bundled weight vetted (<a href="../../guides/licensing/">licensing guide</a>)</td>
+<td>Through the service contract</td>
+<td>Through the service contract</td>
+<td>Check each repository</td>
+</tr>
+<tr>
+<td><strong>Calibrate and retrain on <em>your</em> data</strong></td>
+<td>Built in: conformal calibration, fine-tuning, LoRA, weekly gated retraining</td>
+<td>On the vendor's schedule</td>
+<td>Not publicly documented</td>
+<td>Do it yourself</td>
+</tr>
+<tr>
+<td><strong>Says when it is unsure or out of its depth</strong></td>
+<td>Per prediction: conformal sets, distance p-values, <code>unsure</code> with a reason</td>
+<td>Returns scores or verdicts; how uncertainty is handled is not publicly documented</td>
+<td>Sensity: reports that "go beyond yes/no"</td>
+<td>Rarely</td>
+</tr>
+<tr>
+<td><strong>Versioning, gates, rollback</strong></td>
+<td>Hugging Face Hub versions, golden-set gates, one-call rollback</td>
+<td>Vendor-managed</td>
+<td>Vendor-managed</td>
+<td>None</td>
+</tr>
+<tr>
+<td><strong>Benchmarks</strong></td>
+<td>Recomputed from raw files with 95% intervals, negative results included (<a href="../leaderboard/">leaderboard</a>)</td>
+<td>Mostly vendor-reported accuracy figures</td>
+<td>Vendor-reported (Intel: 96% for FakeCatcher)</td>
+<td>Paper numbers on academic datasets</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Where the others are ahead, and when to buy instead.</strong></p>
+<ul>
+<li><strong>Accountability:</strong> a hosted vendor gives you a managed service, support, an SLA and someone accountable.</li>
+<li><strong>Training data:</strong> they train on large proprietary collections of real-world fakes. That is likely why the best commercial detector beat fine-tuned open models on Deepfake-Eval-2024.</li>
+<li><strong>When to buy:</strong> if you can't run models yourself, or you need a contract more than control, buy one.</li>
+</ul>
+<p>Whichever you choose, our free, vendor-neutral <a href="../../guides/buyers-checklist/">Buyer's Checklist</a> helps you test it on your own media, ForensiX included.</p>
+<h3 id="what-you-get-for-your-time">What you get for your time<a class="headerlink" href="#what-you-get-for-your-time" title="Permanent link">&para;</a></h3>
+<p><em>Value = (the outcome you want × the likelihood you get it) ÷ (time to get it × effort).</em></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>What ForensiX does about it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Dream outcome</strong></td>
+<td>Decide about a file and defend the decision: a calibrated probability, a prediction set, how far the file is from the training data, and a signed dossier.</td>
+</tr>
+<tr>
+<td><strong>Likelihood</strong></td>
+<td>Numbers you can reproduce on your own data. Gates refuse a candidate that is worse on the golden set. Rollback is one call.</td>
+</tr>
+<tr>
+<td><strong>Time delay</strong></td>
+<td>60 seconds in Colab or the browser. The first lifecycle run needs no labels: it calibrates on replay data and publishes v1.</td>
+</tr>
+<tr>
+<td><strong>Effort</strong></td>
+<td>One API for 41 models. Monitoring records every prediction itself. The weekly cycle decides whether to recalibrate or retrain.</td>
+</tr>
+</tbody>
+</table>
+<hr />
 <h2 id="the-grand-slam-forensics-stack-everything-included-0-license-fee">The Grand Slam Forensics Stack (Everything Included — $0 License Fee)<a class="headerlink" href="#the-grand-slam-forensics-stack-everything-included-0-license-fee" title="Permanent link">&para;</a></h2>
 <p>Instead of stitching together 6 separate vendors, negotiating enterprise NDAs, and spending 6 months calibrating broken open-source scripts, ForensiX gives you the entire production stack out of the box:</p>
 <table>
@@ -2790,7 +3098,7 @@
 <tr>
 <td><strong>"Black-box scores guess wildly and create false accusations"</strong></td>
 <td><strong>Zero Chance-Based Verdicts + Split Conformal Calibration</strong>: Every uncalibrated, borderline, or out-of-scope check explicitly returns <strong><code>verdict="unsure"</code></strong> with a plain-English reason, backed by conformal prediction sets and 5 ready-to-use <strong>Policy Presets</strong> (<code>default</code>, <code>kyc_strict</code>, <code>newsroom_verify</code>, <code>trust_and_safety</code>, <code>contact_center_fraud</code>)</td>
-<td>Defensible decisions with mathematically guaranteed false-alarm budgets — never a coin flip disguised as certainty</td>
+<td>Defensible decisions with a false-alarm budget guaranteed for media like your calibration set — never a coin flip disguised as certainty</td>
 </tr>
 <tr>
 <td><strong>"A raw 0.87 probability won't hold up with executives, auditors, or courts"</strong></td>
@@ -2806,6 +3114,11 @@
 <td><strong>"Real-world calls and social media compress and re-encode everything"</strong></td>
 <td><strong>Real-Time WebSocket Streaming + Social-Media Laundering Robustness Suite</strong>: <code>WS /v1/stream/audio</code> &amp; <code>WS /v1/stream/video</code>, plus automated WhatsApp/Instagram/X/telephony robustness benchmarking (<code>forensix.robustness</code>) and multi-face tracking attribution</td>
 <td>Catch voice clones live mid-call and prove accuracy <em>after</em> real-world compression</td>
+</tr>
+<tr>
+<td><strong>"Detectors are confidently wrong on inputs unlike their training data, and decay as generators change"</strong></td>
+<td><strong>Probability-aware voice heads + per-prediction monitoring + weekly gated retraining</strong>: SNGP / Bayesian heads from <a href="https://github.com/anas-rz/keras-proba">keras-proba</a> for voice detectors, with conformal prediction sets and distance p-values; statistical and learned novelty tests on every call; drift tests, replay fine-tuning, golden-set gates and Hugging Face versioning with rollback</td>
+<td>Every answer says how much to trust it, and the stack learns the new fakes without risking production</td>
 </tr>
 <tr>
 <td><strong>"Academic weights have non-commercial licenses that legal will reject"</strong></td>
@@ -3964,15 +4277,53 @@
 <a id="__codelineno-31-8" name="__codelineno-31-8" href="#__codelineno-31-8"></a><span class="w">    </span>--window<span class="w"> </span><span class="m">2000</span><span class="w"> </span>--only-if-drift
 </code></pre></div>
 <p>To recalibrate as fakes change, score each new batch of labelled media (e.g. weekly) with <code>eval_video_folder.py</code> and run <code>update --only-if-drift</code> on it. Do this from a scheduler, CI job or notebook. The drift check tests the false-alarm rate on new reals against <code>alpha</code> (binomial), the detection rate on new fakes against the calibration fakes (Fisher exact) and both score distributions (KS). <code>--group-regex</code> keeps related files, such as a real clip and its face swap, in the same fold.</p>
-<p><strong>Limits.</strong> Calibration can't fix ranking: AUC is unchanged by any monotone map. When a new generator's fakes score like reals, <code>check</code> reports the drop in detection rate, but <code>update</code> can only trade false alarms for detections. That needs a retrained or different detector. Small calibration sets give noisy tables: the conformal threshold needs at least 1/<code>alpha</code> − 1 real scores (19 for <code>alpha</code> = 0.05), and more for a stable one.</p>
+<p><strong>Limits.</strong> Calibration can't fix ranking: AUC is unchanged by any monotone map. When a new generator's fakes score like reals, <code>check</code> reports the drop in detection rate, but <code>update</code> can only trade false alarms for detections. That needs a retrained or different detector: see <a href="#monitoring-and-weekly-retraining">monitoring and weekly retraining</a>. Small calibration sets give noisy tables: the conformal threshold needs at least 1/<code>alpha</code> − 1 real scores (19 for <code>alpha</code> = 0.05), and more for a stable one.</p>
+<h2 id="monitoring-and-weekly-retraining">Monitoring and weekly retraining<a class="headerlink" href="#monitoring-and-weekly-retraining" title="Permanent link">&para;</a></h2>
+<p>New generators and codecs arrive every week, so ForensiX watches its own inputs and adapts in gated, versioned steps (<a href="../../guides/lifecycle/">guide</a>):</p>
+<ul>
+<li><strong>Every prediction is monitored</strong> (<code>forensix.monitoring</code>). Two novelty scores are compared with the model version's reference profile:</li>
+<li><em>statistical</em>: media features such as resolution, sharpness, noise, JPEG quality, loudness, clipping and bandwidth;</li>
+<li><em>learned</em>: the detector's own penultimate embedding, captured for free while it scores.</li>
+</ul>
+<p>Each becomes a conformal p-value, so <code>out_of_distribution</code> is a calibrated flag. Predictions, features and embeddings go to a SQLite store, and ground truth is added there when it arrives.
+- <strong>Weekly drift tests need no labels:</strong> KS/PSI per feature, score and flag-rate shift, embedding MMD, a classifier two-sample test, and the novelty rate. They return <code>stable</code>, <code>warning</code> or <code>shift</code>, with recommendations and a queue of what to label first.
+- <strong>The weekly cycle</strong> (<code>forensix.lifecycle</code>) decides between no change, recalibrating and fine-tuning:
+  - it fine-tunes on new data plus replayed old data, so the model doesn't forget the old fakes;
+  - it gates the candidate against production on a golden set it never trained on;
+  - it promotes the candidate only if every gate passes.
+- <strong>It starts learning on day one:</strong>
+  - the first cycle needs no labels: it calibrates the model on the replay data and publishes v1;
+  - a server whose model has no reference yet builds one from its first 500 predictions and checks everything after them against it.
+- <strong>Training is optional:</strong> with <code>--no-finetune</code> (CPU-only runners), a cycle that needs fine-tuning recalibrates instead and reports <code>finetune_needed</code>.
+- <strong>Versions live on the Hugging Face Hub</strong> (<code>forensix.modelhub</code>): weights, calibration, reference and report per version, with <code>candidate</code>, <code>production</code> and <code>previous</code> stages and a one-call rollback. Downloads are SHA-256-checked.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="n">det</span> <span class="o">=</span> <span class="n">forensix</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"commfor"</span><span class="p">,</span> <span class="n">hub</span><span class="o">=</span><span class="s2">"hf://your-org/forensix-models"</span><span class="p">)</span>          <span class="c1"># production version</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>python<span class="w"> </span>-m<span class="w"> </span>forensix.lifecycle<span class="w"> </span>--model<span class="w"> </span>commfor<span class="w"> </span>--hub<span class="w"> </span>hf://your-org/forensix-models<span class="w"> </span>--store<span class="w"> </span>predictions.db<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a><span class="w">    </span>--new-data<span class="w"> </span>hf-dataset://your-org/new-media<span class="w"> </span>--golden<span class="w"> </span>golden.zip<span class="w"> </span>--replay<span class="w"> </span>replay.zip<span class="w"> </span>--device<span class="w"> </span>cuda
+</code></pre></div>
+<p>On real data, the monitor flagged 100% of LibriSpeech audiobook clips as out-of-distribution for <code>aasist-l</code>, against 3.3% of in-distribution ASVspoof clips. The cycle then fine-tuned the model with replay, raising its AUC on held-out new data from 0.878 to 0.995 with no loss on the golden set. A weaker <code>norm</code>-mode candidate was blocked by the gates. Schedule it with <code>.github/workflows/adapt.yml</code> or the Kubernetes CronJob in <code>deploy/kubernetes/adapt/</code>. The workflow ships as manual-only and without training; uncomment its <code>schedule</code> and its GPU <code>finetune</code> job to run weekly and train.</p>
+<h2 id="probability-aware-voice-models">Probability-aware voice models<a class="headerlink" href="#probability-aware-voice-models" title="Permanent link">&para;</a></h2>
+<p>Any voice detector can get a probabilistic head trained with <a href="https://github.com/anas-rz/keras-proba">keras-proba</a> (MIT, Keras 3 on PyTorch). The head reads the detector's own embedding (<a href="../../guides/probabilistic/">guide</a>):</p>
+<ul>
+<li><strong>SNGP</strong> (spectral normalisation plus a Gaussian process): the posterior variance grows with the distance from the training data, so the model knows when an input is far away.</li>
+<li><strong>Bayesian Flipout layers:</strong> the disagreement between weight samples is the epistemic uncertainty.</li>
+<li><strong>Every prediction</strong> gets a temperature-scaled probability and a conformal prediction set (<code>["fake"]</code>, <code>["real"]</code> or both). It also gets distance p-values from the head and from the monitoring reference, and a <code>trust</code> level.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"forensix[probabilistic]"</span>
+<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>python<span class="w"> </span>-m<span class="w"> </span>forensix.probabilistic<span class="w"> </span>fit<span class="w"> </span>aasist-l<span class="w"> </span>--dataset<span class="w"> </span>asvspoof_train.zip<span class="w"> </span>--ood<span class="w"> </span>librispeech/<span class="w"> </span>--out<span class="w"> </span>aasist-l.proba.zip
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="n">det</span> <span class="o">=</span> <span class="n">forensix</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"aasist-l"</span><span class="p">,</span> <span class="n">probabilistic</span><span class="o">=</span><span class="s2">"aasist-l.proba.zip"</span><span class="p">)</span>
+<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a><span class="n">det</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="s2">"call.wav"</span><span class="p">)</span><span class="o">.</span><span class="n">details</span><span class="p">[</span><span class="s2">"uncertainty"</span><span class="p">]</span>   <span class="c1"># {'prediction_set': ['real'], 'p_value': 0.62, 'trust': 'high', ...}</span>
+</code></pre></div>
+<p>On ASVspoof 2019 LA (held-out test split of 60 clips), an SNGP head on <code>aasist-l</code> raised accuracy from 91.7% to 98.3% and cut the Brier score from 0.085 to 0.019. Its conformal sets covered the truth for every test clip. Every LibriSpeech audiobook clip came back out of distribution and low trust, against 1.7% of ASVspoof clips. That is real speech the stock model tends to flag as fake. Heads can be versioned on the model hub and served by the HTTP server (<code>"probabilistic": {...}</code>).</p>
 <h2 id="fusion">Fusion<a class="headerlink" href="#fusion" title="Permanent link">&para;</a></h2>
 <p><code>forensix.fusion</code> combines several detectors into one, using a logistic regression on their scores. Detectors from different families look for different traces, so one often catches what another misses. Fit the fusion on score CSVs from one split, test it on another, then load it as a single detector:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>python<span class="w"> </span>scripts/fit_fusion.py<span class="w"> </span>--fit<span class="w"> </span>results/lavdf/lavdf_dev_scores.csv<span class="w"> </span>--test<span class="w"> </span>results/lavdf/lavdf_test_scores.csv<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="w">    </span>--members<span class="w"> </span>stablesyncnet:clip_score<span class="o">=</span>max-window<span class="w"> </span>syncnet:clip_score<span class="o">=</span>max-window<span class="w"> </span>--out<span class="w"> </span>fusions/lavdf_av.json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>python<span class="w"> </span>scripts/fit_fusion.py<span class="w"> </span>--fit<span class="w"> </span>results/lavdf/lavdf_dev_scores.csv<span class="w"> </span>--test<span class="w"> </span>results/lavdf/lavdf_test_scores.csv<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="w">    </span>--members<span class="w"> </span>stablesyncnet:clip_score<span class="o">=</span>max-window<span class="w"> </span>syncnet:clip_score<span class="o">=</span>max-window<span class="w"> </span>--out<span class="w"> </span>fusions/lavdf_av.json
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="n">det</span> <span class="o">=</span> <span class="n">forensix</span><span class="o">.</span><span class="n">load_fusion</span><span class="p">(</span><span class="s2">"fusions/lavdf_av.json"</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">"cuda"</span><span class="p">)</span>
-<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a><span class="n">pred</span> <span class="o">=</span> <span class="n">det</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="s2">"clip.mp4"</span><span class="p">)</span>
-<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a><span class="n">pred</span><span class="o">.</span><span class="n">details</span><span class="p">[</span><span class="s2">"members"</span><span class="p">]</span>   <span class="c1"># each member's score and its contribution to the fused logit</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="n">det</span> <span class="o">=</span> <span class="n">forensix</span><span class="o">.</span><span class="n">load_fusion</span><span class="p">(</span><span class="s2">"fusions/lavdf_av.json"</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">"cuda"</span><span class="p">)</span>
+<a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="n">pred</span> <span class="o">=</span> <span class="n">det</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="s2">"clip.mp4"</span><span class="p">)</span>
+<a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a><span class="n">pred</span><span class="o">.</span><span class="n">details</span><span class="p">[</span><span class="s2">"members"</span><span class="p">]</span>   <span class="c1"># each member's score and its contribution to the fused logit</span>
 </code></pre></div>
 <ul>
 <li><strong>Inputs:</strong> probabilities enter as their logit and anomaly scores as they are, all standardized on the fitting data. A member that fails on an input (no face, too short) is treated as average and listed in <code>details</code>.</li>
@@ -3994,11 +4345,11 @@
 - <strong>Coverage:</strong>
   - Adapters exist for image detectors (on images, or videos as the mean of 8 frames), audio detectors, and the GenD face pipeline (<code>gend</code>, <code>gend-pe</code>, <code>dfdet-clip</code>).
   - Other detectors fall back to <code>predict</code>. CPU (physics) detectors run in a process pool.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>python<span class="w"> </span>scripts/batch_infer.py<span class="w"> </span>--model<span class="w"> </span>gend<span class="w"> </span>--inputs<span class="w"> </span>/data/videos<span class="w"> </span>--device<span class="w"> </span>cuda<span class="w"> </span>--precision<span class="w"> </span>bf16<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a><span class="w">    </span>--batch-size<span class="w"> </span><span class="m">64</span><span class="w"> </span>--workers<span class="w"> </span><span class="m">8</span><span class="w"> </span>--out<span class="w"> </span>scores/gend.jsonl<span class="w">            </span><span class="c1"># resumable: rerun to continue</span>
-<a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a>python<span class="w"> </span>scripts/batch_infer.py<span class="w"> </span>--model<span class="w"> </span>univfd<span class="w"> </span>--inputs<span class="w"> </span>list.txt<span class="w"> </span>--gpus<span class="w"> </span><span class="m">0</span>,1,2,3<span class="w"> </span>--out<span class="w"> </span>scores/univfd.jsonl<span class="w">   </span><span class="c1"># one process per GPU</span>
-<a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a>python<span class="w"> </span>scripts/batch_infer.py<span class="w"> </span>--model<span class="w"> </span>univfd<span class="w"> </span>--inputs<span class="w"> </span>/data/videos<span class="w"> </span>--precision<span class="w"> </span>bf16<span class="w"> </span>--compare-fp32<span class="w"> </span><span class="m">200</span><span class="w"> </span>--out<span class="w"> </span>/dev/null<span class="w">  </span><span class="c1"># check bf16 drift first</span>
-<a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a>python<span class="w"> </span>scripts/batch_infer.py<span class="w"> </span>--model<span class="w"> </span>gend<span class="w"> </span>--inputs<span class="w"> </span>/data/videos<span class="w"> </span>--calibration<span class="w"> </span>calibrations/sdfvd/gend.json<span class="w"> </span>--out<span class="w"> </span>scores/gend.jsonl
+<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a>python<span class="w"> </span>scripts/batch_infer.py<span class="w"> </span>--model<span class="w"> </span>gend<span class="w"> </span>--inputs<span class="w"> </span>/data/videos<span class="w"> </span>--device<span class="w"> </span>cuda<span class="w"> </span>--precision<span class="w"> </span>bf16<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="w">    </span>--batch-size<span class="w"> </span><span class="m">64</span><span class="w"> </span>--workers<span class="w"> </span><span class="m">8</span><span class="w"> </span>--out<span class="w"> </span>scores/gend.jsonl<span class="w">            </span><span class="c1"># resumable: rerun to continue</span>
+<a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a>python<span class="w"> </span>scripts/batch_infer.py<span class="w"> </span>--model<span class="w"> </span>univfd<span class="w"> </span>--inputs<span class="w"> </span>list.txt<span class="w"> </span>--gpus<span class="w"> </span><span class="m">0</span>,1,2,3<span class="w"> </span>--out<span class="w"> </span>scores/univfd.jsonl<span class="w">   </span><span class="c1"># one process per GPU</span>
+<a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a>python<span class="w"> </span>scripts/batch_infer.py<span class="w"> </span>--model<span class="w"> </span>univfd<span class="w"> </span>--inputs<span class="w"> </span>/data/videos<span class="w"> </span>--precision<span class="w"> </span>bf16<span class="w"> </span>--compare-fp32<span class="w"> </span><span class="m">200</span><span class="w"> </span>--out<span class="w"> </span>/dev/null<span class="w">  </span><span class="c1"># check bf16 drift first</span>
+<a id="__codelineno-38-5" name="__codelineno-38-5" href="#__codelineno-38-5"></a>python<span class="w"> </span>scripts/batch_infer.py<span class="w"> </span>--model<span class="w"> </span>gend<span class="w"> </span>--inputs<span class="w"> </span>/data/videos<span class="w"> </span>--calibration<span class="w"> </span>calibrations/sdfvd/gend.json<span class="w"> </span>--out<span class="w"> </span>scores/gend.jsonl
 </code></pre></div>
 <p>Output is one JSON line per input: score, label, per-segment scores, and with <code>--calibration</code> also the calibrated probability, decision and prediction set. Errors are recorded per input and don't stop the run.</p>
 <p><strong>Throughput on one NVIDIA L4</strong></p>
@@ -4184,88 +4535,92 @@
 </tbody>
 </table>
 <h2 id="structure">Structure<a class="headerlink" href="#structure" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>forensix/
-<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>├── __init__.py        # load / download / list_models / info
-<a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a>├── registry.py        # ModelSpec + registry
-<a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a>├── hub.py             # weight download, cache, checksum
-<a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a>├── metrics.py         # EER (ASVspoof-compatible), ROC-AUC, AP
-<a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a>├── calibration.py     # Platt scaling, conformal thresholds and prediction sets, drift checks
-<a id="__codelineno-35-7" name="__codelineno-35-7" href="#__codelineno-35-7"></a>├── fusion.py          # fuse several detectors' scores into one (logistic regression)
-<a id="__codelineno-35-8" name="__codelineno-35-8" href="#__codelineno-35-8"></a>├── batch.py           # BatchRunner: batched, multi-worker GPU inference (image, audio, GenD; others via predict)
-<a id="__codelineno-35-9" name="__codelineno-35-9" href="#__codelineno-35-9"></a>├── kernels.py         # fused uint8 -&gt; normalized CHW kernel (Triton, bit-exact to torchvision)
-<a id="__codelineno-35-10" name="__codelineno-35-10" href="#__codelineno-35-10"></a>├── types.py           # Prediction
-<a id="__codelineno-35-11" name="__codelineno-35-11" href="#__codelineno-35-11"></a>├── audio/
-<a id="__codelineno-35-12" name="__codelineno-35-12" href="#__codelineno-35-12"></a>│   ├── io.py          # loading, mono, resampling
-<a id="__codelineno-35-13" name="__codelineno-35-13" href="#__codelineno-35-13"></a>│   ├── detector.py    # AudioDetector base (windowing, batching)
-<a id="__codelineno-35-14" name="__codelineno-35-14" href="#__codelineno-35-14"></a>│   ├── xlsr.py        # shared XLS-R front end (HF) + fairseq checkpoint converter
-<a id="__codelineno-35-15" name="__codelineno-35-15" href="#__codelineno-35-15"></a>│   ├── aasist/        # AASIST, AASIST-L
-<a id="__codelineno-35-16" name="__codelineno-35-16" href="#__codelineno-35-16"></a>│   ├── nes2net_x/     # Nes2Net-X (2021, In-the-Wild)
-<a id="__codelineno-35-17" name="__codelineno-35-17" href="#__codelineno-35-17"></a>│   ├── rawgat_st/     # RawGAT-ST
-<a id="__codelineno-35-18" name="__codelineno-35-18" href="#__codelineno-35-18"></a>│   └── xlsr_aasist/   # XLS-R + AASIST (LA, DF)
-<a id="__codelineno-35-19" name="__codelineno-35-19" href="#__codelineno-35-19"></a>├── image/
-<a id="__codelineno-35-20" name="__codelineno-35-20" href="#__codelineno-35-20"></a>│   ├── io.py          # image loading (RGB, no resizing)
-<a id="__codelineno-35-21" name="__codelineno-35-21" href="#__codelineno-35-21"></a>│   ├── detector.py    # ImageDetector base (batching)
-<a id="__codelineno-35-22" name="__codelineno-35-22" href="#__codelineno-35-22"></a>│   ├── clip.py        # shared OpenAI CLIP ViT-L/14 backbone (HF)
-<a id="__codelineno-35-23" name="__codelineno-35-23" href="#__codelineno-35-23"></a>│   ├── clipdet/       # GRIP CLIP-based detector (OpenCLIP)
-<a id="__codelineno-35-24" name="__codelineno-35-24" href="#__codelineno-35-24"></a>│   ├── commfor/       # Community Forensics (384, 224)
-<a id="__codelineno-35-25" name="__codelineno-35-25" href="#__codelineno-35-25"></a>│   ├── rine/          # RINE (ProGAN 4-class, LDM)
-<a id="__codelineno-35-26" name="__codelineno-35-26" href="#__codelineno-35-26"></a>│   ├── safe/          # SAFE (reimplemented network + wavelet front end)
-<a id="__codelineno-35-27" name="__codelineno-35-27" href="#__codelineno-35-27"></a>│   └── univfd/        # UnivFD
-<a id="__codelineno-35-28" name="__codelineno-35-28" href="#__codelineno-35-28"></a>├── video/
-<a id="__codelineno-35-29" name="__codelineno-35-29" href="#__codelineno-35-29"></a>│   ├── io.py          # evenly spaced frame reading (OpenCV)
-<a id="__codelineno-35-30" name="__codelineno-35-30" href="#__codelineno-35-30"></a>│   ├── detector.py    # VideoDetector base
-<a id="__codelineno-35-31" name="__codelineno-35-31" href="#__codelineno-35-31"></a>│   ├── faces.py       # 5-point face alignment (GenD template)
-<a id="__codelineno-35-32" name="__codelineno-35-32" href="#__codelineno-35-32"></a>│   ├── mtcnn/         # MTCNN face detector (vendored, MIT)
-<a id="__codelineno-35-33" name="__codelineno-35-33" href="#__codelineno-35-33"></a>│   ├── retinaface/    # RetinaFace-ResNet50 detector (vendored, MIT) + ArcFace alignment
-<a id="__codelineno-35-34" name="__codelineno-35-34" href="#__codelineno-35-34"></a>│   ├── dfdc_selim/    # DFDC winner (7 x EfficientNet-B7)
-<a id="__codelineno-35-35" name="__codelineno-35-35" href="#__codelineno-35-35"></a>│   ├── dfdc_wm/       # DFDC 2nd place (WS-DAN + Xception)
-<a id="__codelineno-35-36" name="__codelineno-35-36" href="#__codelineno-35-36"></a>│   └── gend/          # GenD (CLIP, Perception Encoder) + its predecessor dfdet-clip
-<a id="__codelineno-35-37" name="__codelineno-35-37" href="#__codelineno-35-37"></a>├── audiovisual/
-<a id="__codelineno-35-38" name="__codelineno-35-38" href="#__codelineno-35-38"></a>│   ├── io.py          # 25 fps frames + 16 kHz audio via ffmpeg
-<a id="__codelineno-35-39" name="__codelineno-35-39" href="#__codelineno-35-39"></a>│   ├── facetrack.py   # face tracks and talking-face crops (syncnet_python-style)
-<a id="__codelineno-35-40" name="__codelineno-35-40" href="#__codelineno-35-40"></a>│   ├── avad/          # AVAD (self-supervised A/V anomaly detection)
-<a id="__codelineno-35-41" name="__codelineno-35-41" href="#__codelineno-35-41"></a>│   ├── syncnet/       # SyncNet (lip-sync offset and confidence)
-<a id="__codelineno-35-42" name="__codelineno-35-42" href="#__codelineno-35-42"></a>│   ├── stablesyncnet/ # LatentSync's StableSyncNet (sync probability)
-<a id="__codelineno-35-43" name="__codelineno-35-43" href="#__codelineno-35-43"></a>│   ├── avcons/        # AV consistency learned from real videos (ForensiX)
-<a id="__codelineno-35-44" name="__codelineno-35-44" href="#__codelineno-35-44"></a>│   └── avid/          # voice-face identity consistency (ForensiX; ECAPA-TDNN + DINOv2)
-<a id="__codelineno-35-45" name="__codelineno-35-45" href="#__codelineno-35-45"></a>├── identity/          # reference-based: enrollment gallery, frame sampling
-<a id="__codelineno-35-46" name="__codelineno-35-46" href="#__codelineno-35-46"></a>│   ├── face.py        # id-face (SFace + YuNet)
-<a id="__codelineno-35-47" name="__codelineno-35-47" href="#__codelineno-35-47"></a>│   ├── voice.py       # id-voice (ECAPA-TDNN speaker verification)
-<a id="__codelineno-35-48" name="__codelineno-35-48" href="#__codelineno-35-48"></a>│   └── motion/        # id-motion: motion features, temporal ID network, training
-<a id="__codelineno-35-49" name="__codelineno-35-49" href="#__codelineno-35-49"></a>└── physics/           # physdf
-<a id="__codelineno-35-50" name="__codelineno-35-50" href="#__codelineno-35-50"></a>    ├── io.py          # full-frame-rate video reading
-<a id="__codelineno-35-51" name="__codelineno-35-51" href="#__codelineno-35-51"></a>    ├── face/          # MediaPipe tracker, skin regions, ICT-FaceKit model + fitting
-<a id="__codelineno-35-52" name="__codelineno-35-52" href="#__codelineno-35-52"></a>    ├── signals/       # rPPG (POS, CHROM); speech: YIN, jitter, HNR, LPC formants, VTL; room: pause VAD, band spectra, blind RT60
-<a id="__codelineno-35-53" name="__codelineno-35-53" href="#__codelineno-35-53"></a>    ├── base.py        # constraint scoring and evidence
-<a id="__codelineno-35-54" name="__codelineno-35-54" href="#__codelineno-35-54"></a>    ├── priors.py      # learned priors: fitting and loading
-<a id="__codelineno-35-55" name="__codelineno-35-55" href="#__codelineno-35-55"></a>    ├── graph/         # physdf graph: schema, node features, GNN, training and residuals
-<a id="__codelineno-35-56" name="__codelineno-35-56" href="#__codelineno-35-56"></a>    ├── physdf.py      # physdf
-<a id="__codelineno-35-57" name="__codelineno-35-57" href="#__codelineno-35-57"></a>    ├── report.py      # forensic report and its verification
-<a id="__codelineno-35-58" name="__codelineno-35-58" href="#__codelineno-35-58"></a>    ├── calibration.py # measuring constraints on media; scoring stored measurements
-<a id="__codelineno-35-59" name="__codelineno-35-59" href="#__codelineno-35-59"></a>    ├── bloodflow.py   # phys-bloodflow
-<a id="__codelineno-35-60" name="__codelineno-35-60" href="#__codelineno-35-60"></a>    ├── motion.py      # phys-motion
-<a id="__codelineno-35-61" name="__codelineno-35-61" href="#__codelineno-35-61"></a>    ├── lighting.py    # phys-lighting
-<a id="__codelineno-35-62" name="__codelineno-35-62" href="#__codelineno-35-62"></a>    ├── voice.py       # phys-voice
-<a id="__codelineno-35-63" name="__codelineno-35-63" href="#__codelineno-35-63"></a>    └── room.py        # phys-room
-<a id="__codelineno-35-64" name="__codelineno-35-64" href="#__codelineno-35-64"></a>scripts/
-<a id="__codelineno-35-65" name="__codelineno-35-65" href="#__codelineno-35-65"></a>├── download_weights.py
-<a id="__codelineno-35-66" name="__codelineno-35-66" href="#__codelineno-35-66"></a>├── eval_asvspoof2019_la.py
-<a id="__codelineno-35-67" name="__codelineno-35-67" href="#__codelineno-35-67"></a>├── eval_video_folder.py
-<a id="__codelineno-35-68" name="__codelineno-35-68" href="#__codelineno-35-68"></a>├── eval_lavdf.py
-<a id="__codelineno-35-69" name="__codelineno-35-69" href="#__codelineno-35-69"></a>├── eval_sasv.py
-<a id="__codelineno-35-70" name="__codelineno-35-70" href="#__codelineno-35-70"></a>├── recalibrate.py
-<a id="__codelineno-35-71" name="__codelineno-35-71" href="#__codelineno-35-71"></a>├── fit_fusion.py
-<a id="__codelineno-35-72" name="__codelineno-35-72" href="#__codelineno-35-72"></a>├── batch_infer.py
-<a id="__codelineno-35-73" name="__codelineno-35-73" href="#__codelineno-35-73"></a>├── bench_throughput.py
-<a id="__codelineno-35-74" name="__codelineno-35-74" href="#__codelineno-35-74"></a>├── eval_deepfake_eval_2024.py
-<a id="__codelineno-35-75" name="__codelineno-35-75" href="#__codelineno-35-75"></a>├── calibrate_physics.py
-<a id="__codelineno-35-76" name="__codelineno-35-76" href="#__codelineno-35-76"></a>├── train_physdf.py
-<a id="__codelineno-35-77" name="__codelineno-35-77" href="#__codelineno-35-77"></a>├── train_avcons.py
-<a id="__codelineno-35-78" name="__codelineno-35-78" href="#__codelineno-35-78"></a>├── train_avid.py
-<a id="__codelineno-35-79" name="__codelineno-35-79" href="#__codelineno-35-79"></a>├── eval_identity.py
-<a id="__codelineno-35-80" name="__codelineno-35-80" href="#__codelineno-35-80"></a>├── train_id_motion.py
-<a id="__codelineno-35-81" name="__codelineno-35-81" href="#__codelineno-35-81"></a>├── build_image_eval_set.py
-<a id="__codelineno-35-82" name="__codelineno-35-82" href="#__codelineno-35-82"></a>└── eval_image.py
+<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a>forensix/
+<a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a>├── __init__.py        # load / download / list_models / info
+<a id="__codelineno-39-3" name="__codelineno-39-3" href="#__codelineno-39-3"></a>├── registry.py        # ModelSpec + registry
+<a id="__codelineno-39-4" name="__codelineno-39-4" href="#__codelineno-39-4"></a>├── hub.py             # weight download, cache, checksum
+<a id="__codelineno-39-5" name="__codelineno-39-5" href="#__codelineno-39-5"></a>├── metrics.py         # EER (ASVspoof-compatible), ROC-AUC, AP
+<a id="__codelineno-39-6" name="__codelineno-39-6" href="#__codelineno-39-6"></a>├── calibration.py     # Platt scaling, conformal thresholds and prediction sets, drift checks
+<a id="__codelineno-39-7" name="__codelineno-39-7" href="#__codelineno-39-7"></a>├── fusion.py          # fuse several detectors' scores into one (logistic regression)
+<a id="__codelineno-39-8" name="__codelineno-39-8" href="#__codelineno-39-8"></a>├── monitoring/        # per-input novelty (media features + embeddings), drift tests, prediction store
+<a id="__codelineno-39-9" name="__codelineno-39-9" href="#__codelineno-39-9"></a>├── modelhub.py        # versioned models on the Hugging Face Hub: stages, promotion, rollback
+<a id="__codelineno-39-10" name="__codelineno-39-10" href="#__codelineno-39-10"></a>├── lifecycle.py       # weekly cycle: drift -&gt; decide -&gt; recalibrate / fine-tune -&gt; gates -&gt; promote
+<a id="__codelineno-39-11" name="__codelineno-39-11" href="#__codelineno-39-11"></a>├── probabilistic.py   # keras-proba heads for voice detectors (SNGP / Bayesian): calibrated, conformal, distance-aware
+<a id="__codelineno-39-12" name="__codelineno-39-12" href="#__codelineno-39-12"></a>├── batch.py           # BatchRunner: batched, multi-worker GPU inference (image, audio, GenD; others via predict)
+<a id="__codelineno-39-13" name="__codelineno-39-13" href="#__codelineno-39-13"></a>├── kernels.py         # fused uint8 -&gt; normalized CHW kernel (Triton, bit-exact to torchvision)
+<a id="__codelineno-39-14" name="__codelineno-39-14" href="#__codelineno-39-14"></a>├── types.py           # Prediction
+<a id="__codelineno-39-15" name="__codelineno-39-15" href="#__codelineno-39-15"></a>├── audio/
+<a id="__codelineno-39-16" name="__codelineno-39-16" href="#__codelineno-39-16"></a>│   ├── io.py          # loading, mono, resampling
+<a id="__codelineno-39-17" name="__codelineno-39-17" href="#__codelineno-39-17"></a>│   ├── detector.py    # AudioDetector base (windowing, batching)
+<a id="__codelineno-39-18" name="__codelineno-39-18" href="#__codelineno-39-18"></a>│   ├── xlsr.py        # shared XLS-R front end (HF) + fairseq checkpoint converter
+<a id="__codelineno-39-19" name="__codelineno-39-19" href="#__codelineno-39-19"></a>│   ├── aasist/        # AASIST, AASIST-L
+<a id="__codelineno-39-20" name="__codelineno-39-20" href="#__codelineno-39-20"></a>│   ├── nes2net_x/     # Nes2Net-X (2021, In-the-Wild)
+<a id="__codelineno-39-21" name="__codelineno-39-21" href="#__codelineno-39-21"></a>│   ├── rawgat_st/     # RawGAT-ST
+<a id="__codelineno-39-22" name="__codelineno-39-22" href="#__codelineno-39-22"></a>│   └── xlsr_aasist/   # XLS-R + AASIST (LA, DF)
+<a id="__codelineno-39-23" name="__codelineno-39-23" href="#__codelineno-39-23"></a>├── image/
+<a id="__codelineno-39-24" name="__codelineno-39-24" href="#__codelineno-39-24"></a>│   ├── io.py          # image loading (RGB, no resizing)
+<a id="__codelineno-39-25" name="__codelineno-39-25" href="#__codelineno-39-25"></a>│   ├── detector.py    # ImageDetector base (batching)
+<a id="__codelineno-39-26" name="__codelineno-39-26" href="#__codelineno-39-26"></a>│   ├── clip.py        # shared OpenAI CLIP ViT-L/14 backbone (HF)
+<a id="__codelineno-39-27" name="__codelineno-39-27" href="#__codelineno-39-27"></a>│   ├── clipdet/       # GRIP CLIP-based detector (OpenCLIP)
+<a id="__codelineno-39-28" name="__codelineno-39-28" href="#__codelineno-39-28"></a>│   ├── commfor/       # Community Forensics (384, 224)
+<a id="__codelineno-39-29" name="__codelineno-39-29" href="#__codelineno-39-29"></a>│   ├── rine/          # RINE (ProGAN 4-class, LDM)
+<a id="__codelineno-39-30" name="__codelineno-39-30" href="#__codelineno-39-30"></a>│   ├── safe/          # SAFE (reimplemented network + wavelet front end)
+<a id="__codelineno-39-31" name="__codelineno-39-31" href="#__codelineno-39-31"></a>│   └── univfd/        # UnivFD
+<a id="__codelineno-39-32" name="__codelineno-39-32" href="#__codelineno-39-32"></a>├── video/
+<a id="__codelineno-39-33" name="__codelineno-39-33" href="#__codelineno-39-33"></a>│   ├── io.py          # evenly spaced frame reading (OpenCV)
+<a id="__codelineno-39-34" name="__codelineno-39-34" href="#__codelineno-39-34"></a>│   ├── detector.py    # VideoDetector base
+<a id="__codelineno-39-35" name="__codelineno-39-35" href="#__codelineno-39-35"></a>│   ├── faces.py       # 5-point face alignment (GenD template)
+<a id="__codelineno-39-36" name="__codelineno-39-36" href="#__codelineno-39-36"></a>│   ├── mtcnn/         # MTCNN face detector (vendored, MIT)
+<a id="__codelineno-39-37" name="__codelineno-39-37" href="#__codelineno-39-37"></a>│   ├── retinaface/    # RetinaFace-ResNet50 detector (vendored, MIT) + ArcFace alignment
+<a id="__codelineno-39-38" name="__codelineno-39-38" href="#__codelineno-39-38"></a>│   ├── dfdc_selim/    # DFDC winner (7 x EfficientNet-B7)
+<a id="__codelineno-39-39" name="__codelineno-39-39" href="#__codelineno-39-39"></a>│   ├── dfdc_wm/       # DFDC 2nd place (WS-DAN + Xception)
+<a id="__codelineno-39-40" name="__codelineno-39-40" href="#__codelineno-39-40"></a>│   └── gend/          # GenD (CLIP, Perception Encoder) + its predecessor dfdet-clip
+<a id="__codelineno-39-41" name="__codelineno-39-41" href="#__codelineno-39-41"></a>├── audiovisual/
+<a id="__codelineno-39-42" name="__codelineno-39-42" href="#__codelineno-39-42"></a>│   ├── io.py          # 25 fps frames + 16 kHz audio via ffmpeg
+<a id="__codelineno-39-43" name="__codelineno-39-43" href="#__codelineno-39-43"></a>│   ├── facetrack.py   # face tracks and talking-face crops (syncnet_python-style)
+<a id="__codelineno-39-44" name="__codelineno-39-44" href="#__codelineno-39-44"></a>│   ├── avad/          # AVAD (self-supervised A/V anomaly detection)
+<a id="__codelineno-39-45" name="__codelineno-39-45" href="#__codelineno-39-45"></a>│   ├── syncnet/       # SyncNet (lip-sync offset and confidence)
+<a id="__codelineno-39-46" name="__codelineno-39-46" href="#__codelineno-39-46"></a>│   ├── stablesyncnet/ # LatentSync's StableSyncNet (sync probability)
+<a id="__codelineno-39-47" name="__codelineno-39-47" href="#__codelineno-39-47"></a>│   ├── avcons/        # AV consistency learned from real videos (ForensiX)
+<a id="__codelineno-39-48" name="__codelineno-39-48" href="#__codelineno-39-48"></a>│   └── avid/          # voice-face identity consistency (ForensiX; ECAPA-TDNN + DINOv2)
+<a id="__codelineno-39-49" name="__codelineno-39-49" href="#__codelineno-39-49"></a>├── identity/          # reference-based: enrollment gallery, frame sampling
+<a id="__codelineno-39-50" name="__codelineno-39-50" href="#__codelineno-39-50"></a>│   ├── face.py        # id-face (SFace + YuNet)
+<a id="__codelineno-39-51" name="__codelineno-39-51" href="#__codelineno-39-51"></a>│   ├── voice.py       # id-voice (ECAPA-TDNN speaker verification)
+<a id="__codelineno-39-52" name="__codelineno-39-52" href="#__codelineno-39-52"></a>│   └── motion/        # id-motion: motion features, temporal ID network, training
+<a id="__codelineno-39-53" name="__codelineno-39-53" href="#__codelineno-39-53"></a>└── physics/           # physdf
+<a id="__codelineno-39-54" name="__codelineno-39-54" href="#__codelineno-39-54"></a>    ├── io.py          # full-frame-rate video reading
+<a id="__codelineno-39-55" name="__codelineno-39-55" href="#__codelineno-39-55"></a>    ├── face/          # MediaPipe tracker, skin regions, ICT-FaceKit model + fitting
+<a id="__codelineno-39-56" name="__codelineno-39-56" href="#__codelineno-39-56"></a>    ├── signals/       # rPPG (POS, CHROM); speech: YIN, jitter, HNR, LPC formants, VTL; room: pause VAD, band spectra, blind RT60
+<a id="__codelineno-39-57" name="__codelineno-39-57" href="#__codelineno-39-57"></a>    ├── base.py        # constraint scoring and evidence
+<a id="__codelineno-39-58" name="__codelineno-39-58" href="#__codelineno-39-58"></a>    ├── priors.py      # learned priors: fitting and loading
+<a id="__codelineno-39-59" name="__codelineno-39-59" href="#__codelineno-39-59"></a>    ├── graph/         # physdf graph: schema, node features, GNN, training and residuals
+<a id="__codelineno-39-60" name="__codelineno-39-60" href="#__codelineno-39-60"></a>    ├── physdf.py      # physdf
+<a id="__codelineno-39-61" name="__codelineno-39-61" href="#__codelineno-39-61"></a>    ├── report.py      # forensic report and its verification
+<a id="__codelineno-39-62" name="__codelineno-39-62" href="#__codelineno-39-62"></a>    ├── calibration.py # measuring constraints on media; scoring stored measurements
+<a id="__codelineno-39-63" name="__codelineno-39-63" href="#__codelineno-39-63"></a>    ├── bloodflow.py   # phys-bloodflow
+<a id="__codelineno-39-64" name="__codelineno-39-64" href="#__codelineno-39-64"></a>    ├── motion.py      # phys-motion
+<a id="__codelineno-39-65" name="__codelineno-39-65" href="#__codelineno-39-65"></a>    ├── lighting.py    # phys-lighting
+<a id="__codelineno-39-66" name="__codelineno-39-66" href="#__codelineno-39-66"></a>    ├── voice.py       # phys-voice
+<a id="__codelineno-39-67" name="__codelineno-39-67" href="#__codelineno-39-67"></a>    └── room.py        # phys-room
+<a id="__codelineno-39-68" name="__codelineno-39-68" href="#__codelineno-39-68"></a>scripts/
+<a id="__codelineno-39-69" name="__codelineno-39-69" href="#__codelineno-39-69"></a>├── download_weights.py
+<a id="__codelineno-39-70" name="__codelineno-39-70" href="#__codelineno-39-70"></a>├── eval_asvspoof2019_la.py
+<a id="__codelineno-39-71" name="__codelineno-39-71" href="#__codelineno-39-71"></a>├── eval_video_folder.py
+<a id="__codelineno-39-72" name="__codelineno-39-72" href="#__codelineno-39-72"></a>├── eval_lavdf.py
+<a id="__codelineno-39-73" name="__codelineno-39-73" href="#__codelineno-39-73"></a>├── eval_sasv.py
+<a id="__codelineno-39-74" name="__codelineno-39-74" href="#__codelineno-39-74"></a>├── recalibrate.py
+<a id="__codelineno-39-75" name="__codelineno-39-75" href="#__codelineno-39-75"></a>├── fit_fusion.py
+<a id="__codelineno-39-76" name="__codelineno-39-76" href="#__codelineno-39-76"></a>├── batch_infer.py
+<a id="__codelineno-39-77" name="__codelineno-39-77" href="#__codelineno-39-77"></a>├── bench_throughput.py
+<a id="__codelineno-39-78" name="__codelineno-39-78" href="#__codelineno-39-78"></a>├── eval_deepfake_eval_2024.py
+<a id="__codelineno-39-79" name="__codelineno-39-79" href="#__codelineno-39-79"></a>├── calibrate_physics.py
+<a id="__codelineno-39-80" name="__codelineno-39-80" href="#__codelineno-39-80"></a>├── train_physdf.py
+<a id="__codelineno-39-81" name="__codelineno-39-81" href="#__codelineno-39-81"></a>├── train_avcons.py
+<a id="__codelineno-39-82" name="__codelineno-39-82" href="#__codelineno-39-82"></a>├── train_avid.py
+<a id="__codelineno-39-83" name="__codelineno-39-83" href="#__codelineno-39-83"></a>├── eval_identity.py
+<a id="__codelineno-39-84" name="__codelineno-39-84" href="#__codelineno-39-84"></a>├── train_id_motion.py
+<a id="__codelineno-39-85" name="__codelineno-39-85" href="#__codelineno-39-85"></a>├── build_image_eval_set.py
+<a id="__codelineno-39-86" name="__codelineno-39-86" href="#__codelineno-39-86"></a>└── eval_image.py
 </code></pre></div>
 <h2 id="adding-a-model">Adding a model<a class="headerlink" href="#adding-a-model" title="Permanent link">&para;</a></h2>
 <ol>
