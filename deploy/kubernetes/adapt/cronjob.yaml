@@ -60,9 +60,9 @@ spec:
                   for model in $ADAPT_MODELS; do
                     python -m forensix.lifecycle --model "$model" --hub "$FORENSIX_HUB" \
                       --store /data/monitor/all.db --new-data "$NEW_DATA" --golden "$GOLDEN" --replay "$REPLAY" \
-                      --mode "$MODE" --device "$DEVICE" --report "/data/monitor/reports/$(date +%F)-$model"
+                      --mode "$MODE" --device "$DEVICE" $FINETUNE --report "/data/monitor/reports/$(date +%F)-$model"
                     code=$?
-                    case $code in 0|3|4) ;; *) status=$code ;; esac   # 3: not promoted, 4: needs labels
+                    case $code in 0|3|4|5) ;; *) status=$code ;; esac   # 3 not promoted, 4 needs labels, 5 needs a GPU
                   done
                   exit $status
               env:
@@ -80,6 +80,8 @@ spec:
                   value: norm
                 - name: DEVICE
                   value: cpu                # cuda with a GPU node pool (see overlays/*-gpu)
+                - name: FINETUNE
+                  value: --no-finetune      # CPU: recalibrate only. Set to "" with DEVICE=cuda to train
                 - name: FORENSIX_CACHE
                   value: /data/weights
                 - name: HOME

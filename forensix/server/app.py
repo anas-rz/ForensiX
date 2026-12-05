@@ -1181,9 +1181,12 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
 
     @app.get("/v1/monitor", tags=["monitoring"], dependencies=[Depends(user)])
     async def monitor_overview():
-        """Models with recorded predictions, and whether each has a reference profile."""
+        """Models with recorded predictions, and whether each has a reference profile (a bootstrapped one's
+        ``source`` starts with "bootstrap"; without one, ``bootstrap_after`` predictions are needed)."""
         mon = monitor_or_409()
-        return {"models": [{"model": m, "reference": mon.reference(m).summary() if mon.reference(m) else None}
+        return {"models": [{"model": m, "reference": mon.reference(m).summary() if mon.reference(m) else None,
+                            "predictions": mon.store.count(m),
+                            **({"bootstrap_after": mon.bootstrap_n} if mon.bootstrap_n and not mon.reference(m) else {})}
                            for m in mon.store.models()]}
 
     @app.get("/v1/monitor/{model}/timeline", tags=["monitoring"], dependencies=[Depends(user)])
@@ -1197,7 +1200,8 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         mon = monitor_or_409()
         ref = mon.reference(model)
         if ref is None:
-            raise HTTPException(409, f"{model} has no reference profile (monitor_references or its model_hub version)")
+            raise HTTPException(409, f"{model} has no reference profile yet (monitor_references, its model_hub "
+                                     "version, or monitor_bootstrap_n predictions)")
         from forensix.monitoring import check_drift
 
         return to_jsonable(await run_in_threadpool(check_drift, mon.store, model, ref, days, None, None, level))

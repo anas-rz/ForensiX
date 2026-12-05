@@ -1,35 +1,37 @@
-# Weekly adaptation: for each model, evaluate production on newly labelled media and, if the evidence
-# supports it, recalibrate or fine-tune, gate the candidate against the golden set, push it to the model
-# hub and promote it only if every gate passed (forensix.lifecycle). Nothing here can make production
-# worse: a failing candidate stays a candidate, and `python -m forensix.modelhub HUB rollback MODEL`
-# undoes a promotion.
+# Adaptation: for each model, evaluate production on newly labelled media and, if the evidence supports
+# it, recalibrate (or fine-tune), gate the candidate against the golden set, push it to the model hub and
+# promote it only if every gate passed (forensix.lifecycle). Nothing here can make production worse: a
+# failing candidate stays a candidate, and `python -m forensix.modelhub HUB rollback MODEL` undoes a
+# promotion. The first run for a model (nothing in the hub yet) calibrates it on the replay data and
+# publishes v1, so a fresh setup starts learning without waiting for labels.
+#
+# Current setup: manual runs only (Actions -> adapt -> Run workflow), and no fine-tuning (--no-finetune):
+# GitHub-hosted runners are CPU-only. When a run needs fine-tuning it recalibrates instead, warns
+# "fine-tuning needed" and exits 5 (shown as a warning). To turn on the rest:
+#   1. weekly runs: uncomment `schedule` below;
+#   2. training: uncomment the `finetune` job at the end (a self-hosted GPU runner), or run
+#      `python -m forensix.lifecycle ... --device cuda` on a GPU machine, or use the Kubernetes CronJob in
+#      deploy/kubernetes/adapt/ (which also runs the drift tests on the servers' prediction store).
+# Without the FORENSIX_HUB variable the job is skipped, so this workflow does nothing until configured.
 #
 # Set up (Settings -> Secrets and variables -> Actions):
 #   secret   HF_TOKEN               write access to the hub repo and read access to the datasets
 #   variable FORENSIX_HUB           e.g. hf://your-org/forensix-models (a private model repo)
 #   variable FORENSIX_NEW_DATA      e.g. hf-dataset://your-org/forensix-new-media (ForensiX dataset format)
 #   variable FORENSIX_GOLDEN        e.g. hf-dataset://your-org/forensix-golden (fixed regression set)
-#   variable FORENSIX_REPLAY        e.g. hf-dataset://your-org/forensix-replay (earlier training data)
+#   variable FORENSIX_REPLAY        e.g. hf-dataset://your-org/forensix-replay (earlier training data;
+#                                   also what the first run calibrates on)
 #   variable FORENSIX_ADAPT_MODELS  JSON list, e.g. ["commfor", "aasist-l"]
-#
-# GitHub-hosted runners are CPU-only: fine for head/norm fine-tunes of small models. For larger models
-# use a self-hosted GPU runner (runs-on), or the Kubernetes CronJob in deploy/kubernetes/adapt/, which also
-# runs the unlabelled drift tests on the server's prediction store.
 name: adapt
 
 on:
-  schedule:
-    - cron: "0 3 * * 1"   # Mondays 03:00 UTC
+  # schedule:
+  #   - cron: "0 3 * * 1"   # Mondays 03:00 UTC
   workflow_dispatch:
     inputs:
       models:
         description: 'JSON list of models (default: vars.FORENSIX_ADAPT_MODELS)'
         required: false
-      mode:
-        description: "Fine-tuning mode"
-        default: norm
-        type: choice
-        options: [head, norm, lora, full]
       promote:
         description: "Promote a candidate that passes every gate"
         default: auto
@@ -68,7 +70,7 @@ jobs:
           key: forensix-weights-${{ matrix.model }}
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pip install -e ".[finetune]" --extra-index-url https://download.pytorch.org/whl/cpu
-      - name: Adaptation cycle
+      - name: Adaptation cycle (calibration and reference profile; no training)
         id: cycle
         run: |
           set +e
@@ -76,7 +78,7 @@ jobs:
             ${{ vars.FORENSIX_NEW_DATA && format('--new-data {0}', vars.FORENSIX_NEW_DATA) || '' }} \
             ${{ vars.FORENSIX_GOLDEN && format('--golden {0}', vars.FORENSIX_GOLDEN) || '' }} \
             ${{ vars.FORENSIX_REPLAY && format('--replay {0}', vars.FORENSIX_REPLAY) || '' }} \
-            --mode "${{ inputs.mode || 'norm' }}" --promote "${{ inputs.promote || 'auto' }}" \
+            --no-finetune --promote "${{ inputs.promote || 'auto' }}" \
             --report "reports/${{ matrix.model }}"
           code=$?
           cat "reports/${{ matrix.model }}.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
@@ -84,6 +86,7 @@ jobs:
             0) ;;
             3) echo "::warning::${{ matrix.model }}: candidate pushed but not promoted (a gate failed); see the report" ;;
             4) echo "::warning::${{ matrix.model }}: inputs drifted but there is not enough labelled data; label the queue" ;;
+            5) echo "::warning::${{ matrix.model }}: fine-tuning needed (recalibrated in the meantime); run the finetune job on a GPU" ;;
             *) exit $code ;;
           esac
       - uses: actions/upload-artifact@v4
@@ -92,3 +95,34 @@ jobs:
           name: adapt-${{ matrix.model }}
           path: reports/
           if-no-files-found: ignore
+
+  # Training (compute-heavy): enable when a GPU runner is available. Runs after the CPU job, fine-tunes
+  # where the evidence calls for it, and is gated and promoted exactly like a recalibration.
+  #
+  # finetune:
+  #   needs: adapt
+  #   if: vars.FORENSIX_HUB != ''
+  #   runs-on: [self-hosted, gpu]
+  #   timeout-minutes: 720
+  #   strategy:
+  #     fail-fast: false
+  #     max-parallel: 1
+  #     matrix:
+  #       model: ${{ fromJSON(inputs.models || vars.FORENSIX_ADAPT_MODELS || '[]') }}
+  #   env:
+  #     HF_TOKEN: ${{ secrets.HF_TOKEN }}
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - run: pip install -e ".[finetune]"
+  #     - name: Adaptation cycle with fine-tuning
+  #       run: |
+  #         set +e
+  #         python -m forensix.lifecycle --model "${{ matrix.model }}" --hub "${{ vars.FORENSIX_HUB }}" \
+  #           ${{ vars.FORENSIX_NEW_DATA && format('--new-data {0}', vars.FORENSIX_NEW_DATA) || '' }} \
+  #           ${{ vars.FORENSIX_GOLDEN && format('--golden {0}', vars.FORENSIX_GOLDEN) || '' }} \
+  #           ${{ vars.FORENSIX_REPLAY && format('--replay {0}', vars.FORENSIX_REPLAY) || '' }} \
+  #           --mode full --epochs 6 --device cuda --promote "${{ inputs.promote || 'auto' }}" \
+  #           --report "reports/${{ matrix.model }}-finetune"
+  #         code=$?
+  #         cat "reports/${{ matrix.model }}-finetune.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+  #         case $code in 0|3|4) ;; *) exit $code ;; esac

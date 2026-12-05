@@ -52,8 +52,14 @@ ref, _ = fit_reference("commfor", dataset="training_sample.zip")   # 200+ inputs
 ref.save("refs/commfor.npz")
 ```
 
-The lifecycle fits and stores a reference with every version it builds, so you only do this by hand
-once, for the model you start with.
+The lifecycle fits and stores a reference with every version it builds, including the first one (see
+[Starting from nothing](#starting-from-nothing)), so you rarely need to do this by hand.
+
+Until a model has a fitted reference, the [server](#4-in-the-http-server) builds a starting one from
+its own first 500 predictions (`monitor_bootstrap_n`) and compares everything after them with that.
+In Python, `Monitor(store=..., bootstrap_n=500, bootstrap_dir="refs/")` does the same. A starting
+reference describes early traffic, not training data: it shows when inputs change, not whether they
+were ever like the training data. A fitted reference replaces it as soon as one exists.
 
 ### Per-input novelty
 
@@ -201,17 +207,50 @@ Each run:
 6. **Versions it:** pushes the candidate to the hub and promotes it to `production` only if every
    gate passed. A failing candidate stays a candidate, for a person to inspect.
 
-Exit status: 0 for nothing to do or promoted, 3 for pushed but not promoted, 4 for needs labels.
+Exit status: 0 for nothing to do or promoted, 3 for pushed but not promoted, 4 for needs labels, 5
+for fine-tuning needed but not allowed in this run (`--no-finetune`).
+
+### Starting from nothing
+
+The first run needs no labels. If the hub has no version of the model yet and there are fewer than 20
+new labelled items per class, the run uses the replay data instead:
+
+1. It calibrates the registered model on the replay data's calibration split.
+2. It fits the model's reference profile.
+3. It gates the result on the golden set, or on the replay data's held-out test split if there is no
+   golden set.
+4. It publishes and promotes v1.
+
+From then on, servers load a calibration and a reference from the hub, and later runs improve on v1 as
+labels arrive. If the model's AUC on the replay data is already below `auc_floor`, the report says
+fine-tuning is needed. Turn this off with `--no-bootstrap`.
+
+Without a reference, the drift tests compare the last week with the earliest stored predictions, so a
+run reports drift from the start.
+
+### Without a GPU
+
+Fine-tuning is the expensive part. With `--no-finetune` (`allow_finetune=False`), a run that needs it
+recalibrates instead, which is cheap and gated like any other candidate. It sets `finetune_needed` in
+the report and exits with 5. Run that model's cycle on a GPU machine when you can:
+
+```bash
+python -m forensix.lifecycle --model commfor --hub hf://your-org/forensix-models \
+    --new-data ... --golden ... --replay ... --mode full --device cuda
+```
 
 ### Scheduling
 
-- **GitHub Actions:** `.github/workflows/adapt.yml` runs every Monday. Set the `HF_TOKEN` secret and
-  the `FORENSIX_HUB`, `FORENSIX_NEW_DATA`, `FORENSIX_GOLDEN`, `FORENSIX_REPLAY` and
-  `FORENSIX_ADAPT_MODELS` variables. Hosted runners are CPU-only, which is fine for `head` and `norm`
-  fine-tunes of small models.
+- **GitHub Actions:** `.github/workflows/adapt.yml`. Set the `HF_TOKEN` secret and the
+  `FORENSIX_HUB`, `FORENSIX_NEW_DATA`, `FORENSIX_GOLDEN`, `FORENSIX_REPLAY` and
+  `FORENSIX_ADAPT_MODELS` variables. Until `FORENSIX_HUB` is set, the job is skipped. As shipped it is
+  run by hand (Actions → adapt → Run workflow) with `--no-finetune`, because hosted runners are
+  CPU-only. To run it weekly, uncomment `schedule`. To train, uncomment the `finetune` job, which needs
+  a self-hosted GPU runner.
 - **Kubernetes:** `deploy/kubernetes/adapt/` is a weekly CronJob on the servers' shared volume. It
-  merges the replicas' prediction stores, runs the drift tests and the cycle. Apply it with
-  `kubectl apply -k deploy/kubernetes/adapt`.
+  merges the replicas' prediction stores, runs the drift tests and the cycle. It defaults to
+  `--no-finetune` on CPU: set `FINETUNE` to `""` and `DEVICE` to `cuda` on a GPU node pool. Apply it
+  with `kubectl apply -k deploy/kubernetes/adapt`.
 
 ## 4. In the HTTP server
 
@@ -226,7 +265,10 @@ Add the following to the server config:
 }
 ```
 
-Each model then loads its production version's weights, calibration and reference from the hub.
+Each model then loads its production version's weights, calibration and reference from the hub. A
+model with no reference anywhere gets a starting one from its first `monitor_bootstrap_n` (500)
+predictions. It is saved under `references/` next to the store and replaced by a configured or hub
+reference when there is one. Set it to 0 to turn this off. Until then, results carry no `p_value`.
 Every detection result gains a `monitor` block (`p_value`, `out_of_distribution`,
 `unusual_features`), and these endpoints become available:
 
@@ -278,6 +320,8 @@ result.
 
 - Drift tests say the data changed, not whether accuracy changed. Only labels can show that, which is
   why the queue puts the most informative inputs first.
+- A starting reference built from traffic treats whatever came first as normal. If the first 500
+  inputs were already unusual, so is the reference. Replace it with a fitted one.
 - Learned-feature novelty is relative to the model version: a fine-tuned model has a new embedding
   space, and its reference is refitted with it.
 - Gates protect against regressions on the golden set you maintain. Refresh it as the threat changes

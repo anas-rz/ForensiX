@@ -271,7 +271,17 @@ class ModelManager:
                     refs.setdefault(f.stem, str(f))
             self.monitor = Monitor(store=config.monitor_db, references=refs,
                                    store_embeddings=config.monitor_embeddings,
-                                   keep_media_dir=config.monitor_keep_media_dir)
+                                   keep_media_dir=config.monitor_keep_media_dir,
+                                   bootstrap_n=config.monitor_bootstrap_n,
+                                   bootstrap_dir=config.monitor_bootstrap_dir
+                                   or self._default_bootstrap_dir(config.monitor_db))
+
+    @staticmethod
+    def _default_bootstrap_dir(db: str) -> str:
+        import socket
+
+        path = Path(str(db).replace("{hostname}", socket.gethostname()))
+        return str(path.parent / "references" / path.stem)   # per store, so replicas don't overwrite
 
     def calibration(self, name: str) -> tuple[str, Calibration] | None:
         """``(version, table)`` in use for ``name``: the active fitted version, else the config's table."""
@@ -342,7 +352,7 @@ class ModelManager:
                 weights = hub_files.get("weights")
                 if "calibration" in hub_files and name not in self._static:
                     self._static[name] = Calibration.load(hub_files["calibration"])
-                if "reference" in hub_files and self.monitor is not None and self.monitor.reference(name) is None:
+                if "reference" in hub_files and self.monitor is not None and name not in self.monitor.references:
                     self.monitor.set_reference(name, hub_files["reference"])
             if name in NEEDS_WEIGHTS and not weights:
                 raise LookupError(f"{name} has no pretrained weights; train it and set weights[{name!r}] "

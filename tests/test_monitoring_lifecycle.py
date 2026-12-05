@@ -232,6 +232,59 @@ def test_lifecycle_cycle_finetunes_gates_and_promotes(tmp_path):
     assert ModelHub(hub).stages(TOY)["production"] == "v2"
 
 
+def test_lifecycle_first_run_bootstraps_and_no_finetune(tmp_path):
+    from forensix.lifecycle import main
+
+    replay = _dataset(tmp_path / "replay", 40, 2, 200)
+    new = _dataset(tmp_path / "new", 40, 1, 300)            # green fakes the base model misses
+    hub, store = str(tmp_path / "hub"), tmp_path / "p.db"
+    quiet = dict(log=lambda *a: None)
+
+    # first run, no labels yet: calibrates the registered model on the replay data and publishes v1
+    r1 = run_cycle(TOY, hub, store=store, replay=replay, **quiet)
+    assert r1["bootstrap"] and r1["action"] == "recalibrate" and r1["promoted"] and r1["to_version"] == "v1"
+    assert r1["golden_source"] == "bootstrap held-out split"
+    assert {"calibration", "reference"} <= set(ModelHub(hub).pull(TOY, "production"))
+
+    # once there is a version, the same inputs mean nothing to do
+    r2 = run_cycle(TOY, hub, store=store, replay=replay, **quiet)
+    assert not r2.get("bootstrap") and r2["action"] == "no_change" and r2["to_version"] is None
+
+    # fine-tuning needed but not allowed (CPU runner): recalibrates and says so, exit status 5
+    r3 = run_cycle(TOY, hub, store=store, new_data=new, replay=replay, allow_finetune=False,
+                   gates=Gates(auc_floor=0.95), **quiet)
+    assert r3["finetune_needed"] and r3["action"] == "recalibrate" and "finetune" not in r3
+    with pytest.raises(SystemExit) as exit_:
+        main(["--model", TOY, "--hub", hub, "--new-data", str(new), "--replay", str(replay), "--no-finetune",
+              "--auc-floor", "0.95", "--promote", "never", "--report", str(tmp_path / "rep" / "r")])
+    assert exit_.value.code == 5 and "Fine-tuning needed" in (tmp_path / "rep" / "r.md").read_text()
+
+    # without bootstrap (or replay data), a first run with no labels still decides nothing
+    r4 = run_cycle(TOY, str(tmp_path / "hub2"), replay=replay, bootstrap=False, **quiet)
+    assert r4["action"] == "no_change" and r4["to_version"] is None
+
+
+def test_monitor_bootstraps_reference_from_traffic(tmp_path):
+    with pytest.raises(ValueError):
+        Monitor(store=tmp_path / "p.db", bootstrap_n=30)                       # too few to ever flag an input
+    mon = Monitor(store=tmp_path / "p.db", bootstrap_n=100, bootstrap_dir=tmp_path / "refs")
+    det = mon.wrap(forensix.load(TOY), version="v1")
+    first = [det.predict(p) for p in _images(tmp_path / "t", 70, 0, 1) + _images(tmp_path / "t2", 30, 2, 2)]
+    assert all("p_value" not in p.details["monitor"] for p in first)       # nothing to compare with yet
+    ref = mon.reference(TOY, "v1")
+    assert ref is not None and ref.source.startswith("bootstrap") and ref.has_embeddings and ref.version == "v1"
+    assert mon.reference(TOY, "v2") is None                                  # another version's embeddings differ
+    assert "p_value" in det.predict(_images(tmp_path / "n", 1, 0, 3)[0]).details["monitor"]
+    odd = tmp_path / "odd.png"
+    Image.fromarray(np.full((200, 90, 3), 255, np.uint8)).save(odd)
+    assert det.predict(odd).details["monitor"]["out_of_distribution"]
+    # saved, so a restart keeps it; an explicit reference still wins
+    again = Monitor(store=tmp_path / "p.db", bootstrap_n=100, bootstrap_dir=tmp_path / "refs")
+    assert again.reference(TOY, "v1").source == ref.source
+    again.set_reference(TOY, ref)
+    assert TOY in again.references
+
+
 def test_check_drift_from_store(tmp_path):
     data = _dataset(tmp_path / "ref", 40, 2, 0)
     ref, _ = fit_reference(TOY, dataset=data, log=lambda *a: None)
@@ -277,6 +330,26 @@ def test_server_monitoring_and_hub(tmp_path):
         assert c.get(f"/v1/monitor/{TOY}/drift").json()["reports"][0]["severity"] == "shift"
     rows = PredictionStore(tmp_path / "p.db").rows(TOY)
     assert all(r["embedding"] is not None and r["embedding"].size == 16 for r in rows)
+
+
+def test_server_bootstraps_reference(tmp_path):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from forensix.server import ServerConfig, create_app
+
+    cfg = ServerConfig(monitor_db=str(tmp_path / "mon" / "p.db"), monitor_bootstrap_n=80, warmup=False,
+                       default_models={"image": [TOY]})
+    with TestClient(create_app(cfg)) as c:
+        for p in _images(tmp_path / "traffic", 80, 0, 7):
+            r = c.post("/v1/detect", files={"file": (p.name, p.read_bytes())}).json()["results"][TOY]
+            assert "p_value" not in r.get("monitor", {})
+        overview = c.get("/v1/monitor").json()["models"][0]
+        assert overview["reference"]["source"].startswith("bootstrap") and overview["predictions"] == 80
+        p = _images(tmp_path / "later", 1, 0, 8)[0]
+        assert "p_value" in c.post("/v1/detect", files={"file": (p.name, p.read_bytes())}).json()["results"][TOY]["monitor"]
+        assert c.post(f"/v1/monitor/{TOY}/drift?days=1").json()["severity"] in ("stable", "warning", "insufficient")
+    assert (tmp_path / "mon" / "references" / "p" / f"{TOY}.npz").exists()
 
 
 def test_merge_stores(tmp_path):

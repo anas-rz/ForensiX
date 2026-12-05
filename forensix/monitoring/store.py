@@ -175,6 +175,12 @@ class PredictionStore:
             out.append(d)
         return out
 
+    def count(self, model: str, version: str | None = None) -> int:
+        sql, args = "SELECT COUNT(*) FROM predictions WHERE model = ?", [model]
+        if version is not None:
+            sql += " AND version = ?"; args.append(version)
+        return int(self._query(sql, args)[0][0])
+
     def window(self, model: str, feature_names: list[str], since: float | None = None,
                until: float | None = None, version: str | None = None) -> dict:
         """The arrays ``drift_report`` takes, for predictions in ``[since, until)``."""

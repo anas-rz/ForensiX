@@ -41,19 +41,62 @@ class Monitor:
     """Scores novelty and records predictions. ``store`` is a path or a :class:`PredictionStore`
     (None: assess only); ``references`` maps model names to :class:`Reference` objects or files.
     ``keep_media_dir`` copies the files of out-of-distribution inputs there (named by SHA-256) so they
-    can be labelled and used for retraining; nothing else is kept."""
+    can be labelled and used for retraining; nothing else is kept.
+
+    ``bootstrap_n``: a model (version) without a reference gets one from its first ``bootstrap_n``
+    recorded predictions (:func:`~forensix.monitoring.reference_from_store`), saved in ``bootstrap_dir``
+    when given, so monitoring starts learning what normal looks like as soon as traffic arrives. A
+    reference given in ``references`` or set later (a model hub version's) always takes precedence."""
 
     def __init__(self, store=None, references: dict | None = None, alpha: float = 0.05,
-                 store_embeddings: bool = True, keep_media_dir: str | Path | None = None):
+                 store_embeddings: bool = True, keep_media_dir: str | Path | None = None,
+                 bootstrap_n: int | None = None, bootstrap_dir: str | Path | None = None):
         self.store = PredictionStore(store) if isinstance(store, (str, Path)) else store
         self.references = {k: Reference.load(v) if isinstance(v, (str, Path)) else v
                            for k, v in (references or {}).items()}
         self.alpha = alpha
         self.store_embeddings = store_embeddings
         self.keep_media_dir = Path(keep_media_dir) if keep_media_dir else None
+        if bootstrap_n and bootstrap_n < 80:
+            raise ValueError("bootstrap_n must be at least 80: with fewer held-out inputs no p-value can "
+                             "fall below 0.05, so nothing would ever be flagged (500+ is better)")
+        self.bootstrap_n = bootstrap_n if bootstrap_n and self.store is not None else None
+        self.bootstrap_dir = Path(bootstrap_dir) if bootstrap_dir else None
+        self.bootstrapped: dict[str, Reference] = {}
+        self._counts: dict[tuple, int] = {}
+        if self.bootstrap_n and self.bootstrap_dir and self.bootstrap_dir.is_dir():
+            for f in self.bootstrap_dir.glob("*.npz"):
+                try:
+                    self.bootstrapped[f.stem] = Reference.load(f)
+                except Exception:   # a damaged file: fit again from the store
+                    pass
 
-    def reference(self, model: str) -> Reference | None:
-        return self.references.get(model)
+    def reference(self, model: str, version: str | None = None) -> Reference | None:
+        """The model's reference: one given or set explicitly, else a bootstrapped one fitted on the same
+        version's traffic."""
+        if model in self.references:
+            return self.references[model]
+        ref = self.bootstrapped.get(model)
+        return ref if ref is not None and (version is None or ref.version == version) else None
+
+    def _maybe_bootstrap(self, model: str, version: str | None) -> None:
+        key = (model, version)
+        if key not in self._counts:
+            self._counts[key] = self.store.count(model, version)
+        else:
+            self._counts[key] += 1
+        if self._counts[key] < self.bootstrap_n:
+            return
+        from forensix.monitoring import reference_from_store
+
+        try:
+            ref = reference_from_store(self.store, model, self.bootstrap_n, version)
+        except ValueError:
+            self._counts[key] = 0   # e.g. too few rows of one modality: try again after another bootstrap_n
+            return
+        self.bootstrapped[model] = ref
+        if self.bootstrap_dir:
+            ref.save(self.bootstrap_dir / f"{model}.npz")
 
     def set_reference(self, model: str, reference: Reference | str | Path) -> None:
         self.references[model] = Reference.load(reference) if isinstance(reference, (str, Path)) else reference
@@ -68,7 +111,7 @@ class Monitor:
             except Exception:   # an input the detector read but the feature code can't: record without
                 features = {}
         modality = modality or (modality_of(media) if media is not None else None)
-        ref = self.reference(model)
+        ref = self.reference(model, version)
         summary: dict = {}
         if ref is not None:
             vec = feature_vector(features, ref.modality) if features and ref.modality in FEATURES else None
@@ -89,6 +132,8 @@ class Monitor:
                 label=prediction.label, threshold=prediction.threshold, verdict=verdict,
                 p_value=summary.get("p_value"), ood=summary.get("out_of_distribution"), features=features,
                 embedding=embedding if self.store_embeddings else None, media_uri=media_uri, source=source)
+            if ref is None and self.bootstrap_n:
+                self._maybe_bootstrap(model, version)
         return summary
 
     def wrap(self, detector, version: str | None = None, source: str | None = None) -> "MonitoredDetector":

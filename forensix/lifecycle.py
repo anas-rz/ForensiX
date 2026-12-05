@@ -21,6 +21,13 @@ follows the same steps and leaves a report:
    - ``no_change`` otherwise; ``needs_labels`` when the inputs drifted but nothing is labelled
      (the report lists the labelling queue: most novel inputs first).
 
+   On the **first run** (the hub has no version of the model) with too few new labels, the replay
+   data is used instead: the registered model is calibrated and profiled on it and becomes v1, so a
+   fresh deployment starts with a calibration and a reference profile. Without a reference profile,
+   the drift tests compare recent traffic with the earliest stored predictions. With
+   ``allow_finetune=False`` (``--no-finetune``, for CPU-only runners) a run that needs fine-tuning
+   recalibrates instead and reports ``finetune_needed``.
+
 4. **Build the candidate**: fine-tune production (``mode``: ``head``, ``norm``, ``lora`` or
    ``full``) on the new training split mixed with a *replay* sample of earlier training data, so the
    model learns the new fakes without forgetting the old ones (experience replay; Rolnick et al.,
@@ -43,8 +50,8 @@ follows the same steps and leaves a report:
         --golden golden.zip --replay replay.zip --mode norm --device cuda
 
 Schedule it weekly (``.github/workflows/adapt.yml``, or the Kubernetes CronJob in
-``deploy/kubernetes/adapt-cronjob.yaml``). Exit status: 0 nothing to do or promoted, 3 candidate
-pushed but not promoted (a human should look), 4 needs labels.
+``deploy/kubernetes/adapt/``). Exit status: 0 nothing to do or promoted, 3 candidate pushed but not
+promoted (a human should look), 4 needs labels, 5 fine-tuning needed but not allowed in this run.
 """
 
 from __future__ import annotations
@@ -176,15 +183,21 @@ def run_cycle(model: str, hub, *, store=None, new_data=None, golden=None, replay
               mode: str = "norm", epochs: int = 3, alpha: float = 0.05, device: str = "cpu",
               promote: str = "auto", force_action: str | None = None, gates: Gates | None = None,
               replay_ratio: float = 1.0, max_reference: int = 1000, seed: int = 0, workdir=None,
-              log=print, **finetune_options) -> dict:
-    """One adaptation cycle for ``model`` (see the module docstring). Returns the report."""
+              allow_finetune: bool = True, bootstrap: bool = True, log=print, **finetune_options) -> dict:
+    """One adaptation cycle for ``model`` (see the module docstring). Returns the report.
+
+    ``bootstrap``: while production is still the registered model ("base": nothing in the hub yet) and
+    there are too few new labels, the replay data (what the model should already handle) is used to
+    calibrate it and fit its reference profile, so the first run creates v1 instead of waiting for
+    labels. ``allow_finetune=False`` (e.g. on CPU-only CI): when the evidence calls for fine-tuning, the
+    run recalibrates instead and sets ``report["finetune_needed"]``."""
     import torch
 
     import forensix
     from forensix import finetuning
     from forensix.calibration import Calibration, calibrate_scores, drift_check
     from forensix.modelhub import ModelHub
-    from forensix.monitoring import PredictionStore, Reference, check_drift, fit_reference
+    from forensix.monitoring import PredictionStore, Reference, check_drift, fit_reference, reference_from_store
 
     if promote not in ("auto", "never"):
         raise ValueError("promote must be 'auto' or 'never' (promote manually with forensix.modelhub)")
@@ -207,6 +220,12 @@ def run_cycle(model: str, hub, *, store=None, new_data=None, golden=None, replay
 
     # 1. monitor
     prod_ref = Reference.load(prod_files["reference"]) if "reference" in prod_files else None
+    if store is not None and prod_ref is None:   # no profile yet: compare with the earliest stored traffic
+        try:
+            prod_ref = reference_from_store(store, model, 500, None if prod_version == "base" else prod_version)
+            report["drift_reference"] = prod_ref.source
+        except ValueError as e:
+            log(f"  no reference profile and {e}: skipping the drift tests")
     if store is not None and prod_ref is not None:
         report["drift"] = check_drift(store, model, prod_ref, days)
         log(f"  drift over the last {days:g} days: {report['drift']['severity']}")
@@ -217,6 +236,16 @@ def run_cycle(model: str, hub, *, store=None, new_data=None, golden=None, replay
     replay_items = load_items(replay, work / "replay")
     counts = {"real": sum(it.label == "real" for it in new), "fake": sum(it.label == "fake" for it in new)}
     report["new_data"] = counts
+    replay_counts = {c: sum(it.label == c for it in replay_items) for c in ("real", "fake")}
+    if (bootstrap and prod_version == "base" and min(counts.values()) < gates.min_per_class
+            and min(replay_counts.values()) >= gates.min_per_class and force_action in (None, "recalibrate")):
+        # first run: calibrate the registered model on the data it should already handle, so the hub has
+        # a production version (calibration + reference profile) from the start
+        new, replay_items = new + replay_items, []
+        counts = {c: counts[c] + replay_counts[c] for c in counts}
+        force_action = "recalibrate"
+        report["bootstrap"] = True
+        log(f"  bootstrap: no version yet, calibrating on {len(new)} replay (and new) items")
     if min(counts.values()) < gates.min_per_class and force_action != "recalibrate":
         drifted = report.get("drift", {}).get("severity") in ("warning", "shift")
         report["action"] = "needs_labels" if drifted else "no_change"
@@ -228,8 +257,11 @@ def run_cycle(model: str, hub, *, store=None, new_data=None, golden=None, replay
     train, cal, test = split_items(new, seed=seed)
     replay_train, replay_cal, replay_test = split_items(replay_items, seed=seed) if replay_items else ([], [], [])
     if not golden_items:
-        golden_items = replay_test   # without a golden set, held-out replay data guards against forgetting
-        report["golden_source"] = "replay held-out split" if golden_items else None
+        # without a golden set, held-out replay data guards against forgetting (on a bootstrap run the
+        # replay data is the new data, so its held-out test split)
+        golden_items = test if report.get("bootstrap") else replay_test
+        report["golden_source"] = ("bootstrap held-out split" if report.get("bootstrap") else
+                                   "replay held-out split") if golden_items else None
     else:
         report["golden_source"] = str(golden)
 
@@ -254,7 +286,13 @@ def run_cycle(model: str, hub, *, store=None, new_data=None, golden=None, replay
         y = np.array(y_eval)
         cal_drift = drift_check(prod_cal, prod_eval[y & np.isfinite(prod_eval)], prod_eval[~y & np.isfinite(prod_eval)])
         report["production"]["calibration_drift"] = cal_drift
-    if force_action:
+    if report.get("bootstrap"):
+        action = "recalibrate"
+        report["reason"] = "first run: no production version yet"
+        if prod_auc is not None and prod_auc < gates.auc_floor:
+            report["finetune_needed"] = True
+            report["reason"] += f" (AUC {prod_auc:.3f} on the replay data is below {gates.auc_floor}: consider fine-tuning)"
+    elif force_action:
         action = force_action
         report["reason"] = "forced"
     elif prod_auc is not None and prod_auc < gates.auc_floor:
@@ -266,6 +304,10 @@ def run_cycle(model: str, hub, *, store=None, new_data=None, golden=None, replay
     else:
         action = "no_change"
         report["reason"] = f"production AUC {prod_auc:.3f} and calibration hold on the new data"
+    if action == "finetune" and not allow_finetune:
+        action = "recalibrate"
+        report["finetune_needed"] = True
+        report["reason"] += "; fine-tuning is off for this run, so recalibrating in the meantime"
     report["action"] = action
     log(f"  decision: {action} ({report['reason']})")
     if action in ("no_change", "needs_labels"):
@@ -368,6 +410,10 @@ def report_to_markdown(report: dict) -> str:
              f"- **Versions:** {report['from_version']} -> {report.get('to_version') or 'unchanged'}"
              f"{' (promoted to production)' if report.get('promoted') else ''}",
              f"- **New labelled data:** {report.get('new_data')}"]
+    if report.get("bootstrap"):
+        lines += ["- **Bootstrap:** first run, calibrated on the replay data"]
+    if report.get("finetune_needed"):
+        lines += ["- **Fine-tuning needed:** run this cycle where fine-tuning is allowed (a GPU runner)"]
     if d := report.get("drift"):
         lines += [f"- **Drift (last window):** {d['severity']}; significant: {', '.join(d.get('significant', [])) or 'none'}"]
         lines += [f"  - {r}" for r in d.get("recommendations", [])]
@@ -402,6 +448,10 @@ def main(argv=None):
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--promote", default="auto", choices=["auto", "never"])
     ap.add_argument("--force-action", choices=list(ACTIONS))
+    ap.add_argument("--no-finetune", action="store_true",
+                    help="never fine-tune (CPU-only runners): recalibrate instead and exit 5 if fine-tuning is needed")
+    ap.add_argument("--no-bootstrap", action="store_true",
+                    help="don't calibrate on the replay data when the hub has no version of the model yet")
     ap.add_argument("--auc-floor", type=float, default=Gates.auc_floor)
     ap.add_argument("--max-golden-auc-drop", type=float, default=Gates.max_golden_auc_drop)
     ap.add_argument("--report", help="write the report here (.json and .md)")
@@ -409,7 +459,8 @@ def main(argv=None):
     gates = Gates(auc_floor=a.auc_floor, max_golden_auc_drop=a.max_golden_auc_drop)
     rep = run_cycle(a.model, a.hub, store=a.store, new_data=a.new_data, golden=a.golden, replay=a.replay,
                     days=a.days, mode=a.mode, epochs=a.epochs, alpha=a.alpha, device=a.device, promote=a.promote,
-                    force_action=a.force_action, gates=gates)
+                    force_action=a.force_action, gates=gates, allow_finetune=not a.no_finetune,
+                    bootstrap=not a.no_bootstrap)
     if a.report:
         out = Path(a.report)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -418,6 +469,8 @@ def main(argv=None):
     print(report_to_markdown(rep))
     if rep["action"] == "needs_labels":
         sys.exit(4)
+    if rep.get("finetune_needed"):
+        sys.exit(5)
     if rep.get("to_version") and not rep["promoted"]:
         sys.exit(3)
 

@@ -119,6 +119,11 @@ class ServerConfig:
     monitor_keep_media_dir: str | None = None
     # store the detector's embedding with each prediction (~1-2 KB each; needed for embedding drift tests)
     monitor_embeddings: bool = True
+    # a model without a reference profile gets one from its first N predictions, saved in
+    # monitor_bootstrap_dir (default: "references" next to monitor_db), so novelty and drift checks start
+    # on their own. A configured or model-hub reference always takes precedence. 0 disables
+    monitor_bootstrap_n: int = 500
+    monitor_bootstrap_dir: str | None = None
 
     @classmethod
     def load(cls, path: str | Path | None = None, **overrides) -> "ServerConfig":

@@ -882,6 +882,10 @@ New generators and codecs arrive every week, so ForensiX watches its own inputs 
   - it fine-tunes on new data plus replayed old data, so the model doesn't forget the old fakes;
   - it gates the candidate against production on a golden set it never trained on;
   - it promotes the candidate only if every gate passes.
+- **It starts learning on day one:**
+  - the first cycle needs no labels: it calibrates the model on the replay data and publishes v1;
+  - a server whose model has no reference yet builds one from its first 500 predictions and checks everything after them against it.
+- **Training is optional:** with `--no-finetune` (CPU-only runners), a cycle that needs fine-tuning recalibrates instead and reports `finetune_needed`.
 - **Versions live on the Hugging Face Hub** (`forensix.modelhub`): weights, calibration, reference and report per version, with `candidate`, `production` and `previous` stages and a one-call rollback. Downloads are SHA-256-checked.
 
 ```python
@@ -893,7 +897,7 @@ python -m forensix.lifecycle --model commfor --hub hf://your-org/forensix-models
     --new-data hf-dataset://your-org/new-media --golden golden.zip --replay replay.zip --device cuda
 ```
 
-On real data, the monitor flagged 100% of LibriSpeech audiobook clips as out-of-distribution for `aasist-l`, against 3.3% of in-distribution ASVspoof clips. The cycle then fine-tuned the model with replay, raising its AUC on held-out new data from 0.878 to 0.995 with no loss on the golden set. A weaker `norm`-mode candidate was blocked by the gates. Schedule it with `.github/workflows/adapt.yml` or the Kubernetes CronJob in `deploy/kubernetes/adapt/`.
+On real data, the monitor flagged 100% of LibriSpeech audiobook clips as out-of-distribution for `aasist-l`, against 3.3% of in-distribution ASVspoof clips. The cycle then fine-tuned the model with replay, raising its AUC on held-out new data from 0.878 to 0.995 with no loss on the golden set. A weaker `norm`-mode candidate was blocked by the gates. Schedule it with `.github/workflows/adapt.yml` or the Kubernetes CronJob in `deploy/kubernetes/adapt/`. The workflow ships as manual-only and without training; uncomment its `schedule` and its GPU `finetune` job to run weekly and train.
 
 ## Fusion
 
