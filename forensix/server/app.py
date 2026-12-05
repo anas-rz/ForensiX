@@ -451,6 +451,9 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             result["confidence"] = confidence(pred, calibration)
         if "monitor" in pred.details:   # novelty vs the model's reference: low p_value = unlike its training data
             result["monitor"] = to_jsonable({k: v for k, v in pred.details["monitor"].items() if k != "record_id"})
+        if "uncertainty" in pred.details:   # a probabilistic head: prediction set, distance p-values, trust
+            result["uncertainty"] = to_jsonable({**pred.details["uncertainty"],
+                                                 "base_score": pred.details.get("base_fake_prob")})
         if family == "video" and not pred.segment_fake_probs:
             result.update(status="no_face", label=None)  # these models return 0.5 without a face
         if family == "provenance":  # evidence, not a score: the label is the check's own

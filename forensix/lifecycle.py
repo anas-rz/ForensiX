@@ -183,14 +183,17 @@ def run_cycle(model: str, hub, *, store=None, new_data=None, golden=None, replay
               mode: str = "norm", epochs: int = 3, alpha: float = 0.05, device: str = "cpu",
               promote: str = "auto", force_action: str | None = None, gates: Gates | None = None,
               replay_ratio: float = 1.0, max_reference: int = 1000, seed: int = 0, workdir=None,
-              allow_finetune: bool = True, bootstrap: bool = True, log=print, **finetune_options) -> dict:
+              allow_finetune: bool = True, bootstrap: bool = True, probabilistic: str | None = None,
+              log=print, **finetune_options) -> dict:
     """One adaptation cycle for ``model`` (see the module docstring). Returns the report.
 
     ``bootstrap``: while production is still the registered model ("base": nothing in the hub yet) and
     there are too few new labels, the replay data (what the model should already handle) is used to
     calibrate it and fit its reference profile, so the first run creates v1 instead of waiting for
     labels. ``allow_finetune=False`` (e.g. on CPU-only CI): when the evidence calls for fine-tuning, the
-    run recalibrates instead and sets ``report["finetune_needed"]``."""
+    run recalibrates instead and sets ``report["finetune_needed"]``. ``probabilistic`` (``"sngp"`` or
+    ``"bayesian"``): for voice detectors, also fit a probability-aware head (:mod:`forensix.probabilistic`) on the candidate's
+    weights and store it with the version; a head that can't be fitted is reported, never fatal."""
     import torch
 
     import forensix
@@ -380,12 +383,31 @@ def run_cycle(model: str, hub, *, store=None, new_data=None, golden=None, replay
     report["gates_passed"] = passed
     log(f"  gates: {'passed' if passed else 'FAILED'} " + ", ".join(f"{k}={g.get('passed')}" for k, g in gate.items()))
 
+    # 5b. probability-aware head on the candidate's own embedding
+    proba_path = None
+    if probabilistic:
+        from forensix import probabilistic as proba
+
+        try:
+            phead, prep = proba.fit(det, items=train + cal + test + replay_items, method=probabilistic,
+                                    alpha=alpha, seed=seed, log=log)
+            report["probabilistic"] = {k: prep[k] for k in ("method", "splits", "test", "warnings") if k in prep}
+            if prep.get("head_worse_than_detector"):   # never ship a head that loses to the detector
+                report["probabilistic"]["stored"] = False
+                log("  probabilistic head is worse than the detector on held-out data: not stored")
+            else:
+                proba_path = phead.save(work / f"{model}-probabilistic.zip")
+        except Exception as e:   # e.g. too few items, or a detector without an embedding tap
+            report["probabilistic"] = {"error": f"{type(e).__name__}: {e}"}
+            log(f"  probabilistic head not fitted: {e}")
+
     # 6. version and promote
     metrics = {"auc_new": _auc(cand_eval, y_eval), "threshold": calibration.threshold,
                **({"auc_golden": gate["golden_auc"].get("candidate")} if golden_items else {})}
     metrics = {k: None if v is None else round(float(v), 4) for k, v in metrics.items()}
     report["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     version = hub.push(model, weights=weights_path, calibration=cal_path, reference=ref_path, report=report,
+                       probabilistic=proba_path,
                        parent=None if prod_version == "base" else prod_version, action=action, metrics=metrics)
     report["to_version"] = version
     log(f"  pushed {model} {version} to {hub.location} (candidate)")
@@ -450,6 +472,8 @@ def main(argv=None):
     ap.add_argument("--force-action", choices=list(ACTIONS))
     ap.add_argument("--no-finetune", action="store_true",
                     help="never fine-tune (CPU-only runners): recalibrate instead and exit 5 if fine-tuning is needed")
+    ap.add_argument("--probabilistic", choices=["sngp", "bayesian"],
+                    help="also fit a probability-aware head (forensix.probabilistic) and store it with the version")
     ap.add_argument("--no-bootstrap", action="store_true",
                     help="don't calibrate on the replay data when the hub has no version of the model yet")
     ap.add_argument("--auc-floor", type=float, default=Gates.auc_floor)
@@ -460,7 +484,7 @@ def main(argv=None):
     rep = run_cycle(a.model, a.hub, store=a.store, new_data=a.new_data, golden=a.golden, replay=a.replay,
                     days=a.days, mode=a.mode, epochs=a.epochs, alpha=a.alpha, device=a.device, promote=a.promote,
                     force_action=a.force_action, gates=gates, allow_finetune=not a.no_finetune,
-                    bootstrap=not a.no_bootstrap)
+                    bootstrap=not a.no_bootstrap, probabilistic=a.probabilistic)
     if a.report:
         out = Path(a.report)
         out.parent.mkdir(parents=True, exist_ok=True)

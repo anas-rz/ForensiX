@@ -46,7 +46,7 @@ import time
 from pathlib import Path
 
 ROLES = {"weights": "weights.safetensors", "calibration": "calibration.json", "reference": "reference.npz",
-         "report": "report.json"}
+         "probabilistic": "probabilistic.zip", "report": "report.json"}
 STAGES = ("candidate", "production", "previous")
 
 
@@ -202,14 +202,22 @@ class ModelHub:
             out[role] = path
         return out
 
-    def load(self, model: str, version: str = "production", device: str = "cpu", **options):
+    def load(self, model: str, version: str = "production", device: str = "cpu", probabilistic: bool = False,
+             **options):
         """Load a version as a detector: its weights (or the base weights) with its calibration applied.
-        The detector gets ``hub_version`` and ``hub_files`` attributes (the reference is in ``hub_files``)."""
+        The detector gets ``hub_version`` and ``hub_files`` attributes (the reference is in ``hub_files``).
+        ``probabilistic=True``: the version's probabilistic head decides (:mod:`forensix.probabilistic`)."""
         import forensix
 
         files = self.pull(model, version)
+        if probabilistic and "probabilistic" not in files:
+            raise ValueError(f"{model} {files.get('version', 'base')} has no probabilistic head")
         det = forensix.load(model, device=device, weights_path=files.get("weights"),
-                            calibration=files.get("calibration"), **options)
+                            calibration=None if probabilistic else files.get("calibration"), **options)
+        if probabilistic:
+            from forensix.probabilistic import load as load_head
+
+            det = load_head(files["probabilistic"], detector=det)
         det.hub_version = files.get("version", "base")
         det.hub_files = {k: v for k, v in files.items() if isinstance(v, Path)}
         return det
@@ -217,12 +225,13 @@ class ModelHub:
     # writing
     def push(self, model: str, weights=None, calibration=None, reference=None, report: dict | None = None,
              parent: str | None = None, action: str = "", metrics: dict | None = None, notes: str = "",
-             stage: str | None = "candidate") -> str:
+             stage: str | None = "candidate", probabilistic=None) -> str:
         """Upload a new immutable version and (by default) point ``candidate`` at it. Returns ``vN``."""
         existing = [int(m["version"][1:]) for m in self.versions(model)]
         version = f"v{max(existing, default=0) + 1}"
         files, entries = {}, {}
-        for role, src in (("weights", weights), ("calibration", calibration), ("reference", reference)):
+        for role, src in (("weights", weights), ("calibration", calibration), ("reference", reference),
+                          ("probabilistic", probabilistic)):
             if src is None:
                 continue
             src = Path(src)

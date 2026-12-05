@@ -108,6 +108,7 @@ nav:
       - Fine-tuning on your data: guides/finetuning.md
       - Parameter-efficient fine-tuning (PEFT): guides/peft.md
       - "Monitoring, retraining and versioning": guides/lifecycle.md
+      - "Probability-aware voice detectors": guides/probabilistic.md
       - Training models: guides/training.md
       - Extending ForensiX: guides/extending.md
       - Licensing and compliance: guides/licensing.md

@@ -84,6 +84,57 @@ Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpack
 
 ---
 
+## Every detector decays. ForensiX tells you when, and adapts.
+
+In 2025, researchers collected the deepfakes people actually shared in 2024 and tested detectors on them ([Deepfake-Eval-2024](https://arxiv.org/abs/2503.02857)). The best open-source models lost **45% to 50% of their AUC** compared with the academic benchmarks they were trained on. Commercial detectors held up better: the leading one reached about **82% accuracy**, against 61% to 69% for fine-tuned open models. None matched trained forensic analysts.
+
+So the real question is not which detector is perfect, because none is. It is:
+
+1. **Does it know when it is out of its depth?**
+2. **How fast does it learn the new fakes?**
+
+ForensiX is built around both questions:
+
+- **It says how far each input is from its training data.** Every prediction gets novelty p-values from statistical media features and from the detector's own embedding. For voice detectors, a [probabilistic head](#probability-aware-voice-models) (SNGP from [keras-proba](https://github.com/anas-rz/keras-proba)) adds a posterior variance that grows away from the training data, a conformal prediction set and a `trust` level. "Both labels are plausible" or "unlike anything I was trained on" is an answer you can route to a person.
+- **It adapts every week without risking production.** Drift tests run without labels. Retraining replays old data so the model keeps the old fakes. Each candidate is gated against a golden set before promotion. Versions live on the Hugging Face Hub with one-call rollback ([how](#monitoring-and-weekly-retraining)).
+
+### How ForensiX compares
+
+Based on vendors' public pages and press coverage, December 2026. Products change, so check current terms before you buy.
+
+| | **ForensiX** | Hosted detection APIs (e.g. Reality Defender, Hive) | Enterprise platforms (e.g. Sensity, Intel FakeCatcher) | Open-source research code (incl. the TrueMedia.org release) |
+|---|---|---|---|---|
+| **Where your media goes** | Nowhere: your servers, an air-gapped cluster, or the user's browser | Uploaded to the vendor's cloud | Sensity: cloud or on-premise. FakeCatcher: a server with a web platform | Your hardware |
+| **Price** | $0 license (MIT); you pay for compute | Usage-based. Reality Defender's free API tier: 50 image scans a month; audio and video are paid. Hive lists per-request prices with a free daily limit | Quoted per customer | Free |
+| **Modalities** | Image, video, audio, audio-visual sync, identity, documents, provenance (41 models) | Reality Defender: image, audio, video, text. Hive: image, video, audio | Sensity: video, image, audio. FakeCatcher: video | Usually one modality per repository. TrueMedia.org released image, video and audio models (MIT) |
+| **Code and weights you can inspect** | All of them | No | No | Yes; many research weights are non-commercial |
+| **Commercial use of the weights** | Every bundled weight vetted ([licensing guide](docs/guides/licensing.md)) | Through the service contract | Through the service contract | Check each repository |
+| **Calibrate and retrain on *your* data** | Built in: conformal calibration, fine-tuning, LoRA, weekly gated retraining | On the vendor's schedule | Not publicly documented | Do it yourself |
+| **Says when it is unsure or out of its depth** | Per prediction: conformal sets, distance p-values, `unsure` with a reason | Returns scores or verdicts; how uncertainty is handled is not publicly documented | Sensity: reports that "go beyond yes/no" | Rarely |
+| **Versioning, gates, rollback** | Hugging Face Hub versions, golden-set gates, one-call rollback | Vendor-managed | Vendor-managed | None |
+| **Benchmarks** | Recomputed from raw files with 95% intervals, negative results included ([leaderboard](LEADERBOARD.md)) | Mostly vendor-reported accuracy figures | Vendor-reported (Intel: 96% for FakeCatcher) | Paper numbers on academic datasets |
+
+**Where the others are ahead, and when to buy instead.**
+
+- **Accountability:** a hosted vendor gives you a managed service, support, an SLA and someone accountable.
+- **Training data:** they train on large proprietary collections of real-world fakes. That is likely why the best commercial detector beat fine-tuned open models on Deepfake-Eval-2024.
+- **When to buy:** if you can't run models yourself, or you need a contract more than control, buy one.
+
+Whichever you choose, our free, vendor-neutral [Buyer's Checklist](docs/guides/buyers-checklist.md) helps you test it on your own media, ForensiX included.
+
+### What you get for your time
+
+*Value = (the outcome you want × the likelihood you get it) ÷ (time to get it × effort).*
+
+| | What ForensiX does about it |
+|---|---|
+| **Dream outcome** | Decide about a file and defend the decision: a calibrated probability, a prediction set, how far the file is from the training data, and a signed dossier. |
+| **Likelihood** | Numbers you can reproduce on your own data. Gates refuse a candidate that is worse on the golden set. Rollback is one call. |
+| **Time delay** | 60 seconds in Colab or the browser. The first lifecycle run needs no labels: it calibrates on replay data and publishes v1. |
+| **Effort** | One API for 41 models. Monitoring records every prediction itself. The weekly cycle decides whether to recalibrate or retrain. |
+
+---
+
 ## The Grand Slam Forensics Stack (Everything Included — $0 License Fee)
 
 Instead of stitching together 6 separate vendors, negotiating enterprise NDAs, and spending 6 months calibrating broken open-source scripts, ForensiX gives you the entire production stack out of the box:
@@ -92,10 +143,11 @@ Instead of stitching together 6 separate vendors, negotiating enterprise NDAs, a
 |---|---|---|
 | **"Deepfake detectors miss new generators or different modalities"** | **41 Models Across 10 Families**: Image (`commfor`, `rine`, `univfd`, `safe`, `clipdet`), Video (`gend-pe`, `gend`, `dfdet-clip`, `dfdc-selim`, `dfdc-wm`), Audio (`xlsr-aasist-df`, `nes2net-x-itw`, `aasist`, `rawgat-st`), Audio-Visual (`stablesyncnet`, `syncnet`, `avad`, `avcons`, `avid`), Identity, Physics, Localization, Document, Provenance, Specialized | One API: `forensix.load(name).predict(file)` & `POST /v1/detect` — swap or fuse models in 1 line |
 | **"Anybody can clone my voice or swap my face — I want a detector just for ME"** | **Browser Studio + Multi-Prototype `person-anomaly`**: Train a ~10 KB personal face, voice, or joint face+voice detector directly in your browser (WebGPU/WASM) from a 5 s webcam/mic clip or real files — plus optional contrastive refinement | **Zero server, zero upload, 0.989 clip AUC on SDFVD & 0.914 AUC on ASVspoof** from real media alone |
-| **"Black-box scores guess wildly and create false accusations"** | **Zero Chance-Based Verdicts + Split Conformal Calibration**: Every uncalibrated, borderline, or out-of-scope check explicitly returns **`verdict="unsure"`** with a plain-English reason, backed by conformal prediction sets and 5 ready-to-use **Policy Presets** (`default`, `kyc_strict`, `newsroom_verify`, `trust_and_safety`, `contact_center_fraud`) | Defensible decisions with mathematically guaranteed false-alarm budgets — never a coin flip disguised as certainty |
+| **"Black-box scores guess wildly and create false accusations"** | **Zero Chance-Based Verdicts + Split Conformal Calibration**: Every uncalibrated, borderline, or out-of-scope check explicitly returns **`verdict="unsure"`** with a plain-English reason, backed by conformal prediction sets and 5 ready-to-use **Policy Presets** (`default`, `kyc_strict`, `newsroom_verify`, `trust_and_safety`, `contact_center_fraud`) | Defensible decisions with a false-alarm budget guaranteed for media like your calibration set — never a coin flip disguised as certainty |
 | **"A raw 0.87 probability won't hold up with executives, auditors, or courts"** | **Cryptographic Provenance + Pixel Heatmaps + Signed Dossiers**: C2PA Content Credentials (ES256 verification + WhatsApp-resilient perceptual **soft-binding**), Meta AudioSeal & SD/SDXL watermarks, texture-conditioned **SRM+ELA localization heatmaps** (0.973 pixel AUC), **structural PDF forgery analysis** (0.4 ms/PDF), and **HMAC-SHA256 signed JSON-LD/HTML/Markdown dossiers** | Turn raw scores into tamper-evident forensic evidence aligned with **C2PA**, **EU AI Act Art. 50**, and **NIST FRVT** fairness standards |
 | **"Neural detectors can be fooled — what about physical laws?"** | **Real-Data-Calibrated Physics Engine (`physdf` + `phys-*`)**: Covariance-Adjusted Stouffer Z + Bonferroni guardrails fitted on 6,328 real voices (**0.752 packaged / 0.790 in-domain AUC on ASVspoof with zero fake training data**), plus face-boundary CIE Lab chromatic continuity, SH lighting, skull biomechanics, rPPG pulse, and self-verifying reports | Independent physical corroboration that cannot overfit to one generator's quirks |
 | **"Real-world calls and social media compress and re-encode everything"** | **Real-Time WebSocket Streaming + Social-Media Laundering Robustness Suite**: `WS /v1/stream/audio` & `WS /v1/stream/video`, plus automated WhatsApp/Instagram/X/telephony robustness benchmarking (`forensix.robustness`) and multi-face tracking attribution | Catch voice clones live mid-call and prove accuracy *after* real-world compression |
+| **"Detectors are confidently wrong on inputs unlike their training data, and decay as generators change"** | **Probability-aware voice heads + per-prediction monitoring + weekly gated retraining**: SNGP / Bayesian heads from [keras-proba](https://github.com/anas-rz/keras-proba) for voice detectors, with conformal prediction sets and distance p-values; statistical and learned novelty tests on every call; drift tests, replay fine-tuning, golden-set gates and Hugging Face versioning with rollback | Every answer says how much to trust it, and the stack learns the new fakes without risking production |
 | **"Academic weights have non-commercial licenses that legal will reject"** | **100% Commercially Vetted Bundled Weights + Compliance Toolkit**: Every bundled weight documented in the [Licensing Guide](docs/guides/licensing.md), plus demographic **Fairness Reports**, RBAC multi-key auth, JSONL audit logs, HITL review queues, Prometheus metrics, and 1-command **Docker / K8s / AWS / GCP / Azure** deploys | Pass security, legal, and procurement review on day one — free vendor-neutral [Buyer's Checklist](docs/guides/buyers-checklist.md) included |
 
 ---
@@ -899,6 +951,26 @@ python -m forensix.lifecycle --model commfor --hub hf://your-org/forensix-models
 
 On real data, the monitor flagged 100% of LibriSpeech audiobook clips as out-of-distribution for `aasist-l`, against 3.3% of in-distribution ASVspoof clips. The cycle then fine-tuned the model with replay, raising its AUC on held-out new data from 0.878 to 0.995 with no loss on the golden set. A weaker `norm`-mode candidate was blocked by the gates. Schedule it with `.github/workflows/adapt.yml` or the Kubernetes CronJob in `deploy/kubernetes/adapt/`. The workflow ships as manual-only and without training; uncomment its `schedule` and its GPU `finetune` job to run weekly and train.
 
+## Probability-aware voice models
+
+Any voice detector can get a probabilistic head trained with [keras-proba](https://github.com/anas-rz/keras-proba) (MIT, Keras 3 on PyTorch). The head reads the detector's own embedding ([guide](docs/guides/probabilistic.md)):
+
+- **SNGP** (spectral normalisation plus a Gaussian process): the posterior variance grows with the distance from the training data, so the model knows when an input is far away.
+- **Bayesian Flipout layers:** the disagreement between weight samples is the epistemic uncertainty.
+- **Every prediction** gets a temperature-scaled probability and a conformal prediction set (`["fake"]`, `["real"]` or both). It also gets distance p-values from the head and from the monitoring reference, and a `trust` level.
+
+```bash
+pip install "forensix[probabilistic]"
+python -m forensix.probabilistic fit aasist-l --dataset asvspoof_train.zip --ood librispeech/ --out aasist-l.proba.zip
+```
+
+```python
+det = forensix.load("aasist-l", probabilistic="aasist-l.proba.zip")
+det.predict("call.wav").details["uncertainty"]   # {'prediction_set': ['real'], 'p_value': 0.62, 'trust': 'high', ...}
+```
+
+On ASVspoof 2019 LA (held-out test split of 60 clips), an SNGP head on `aasist-l` raised accuracy from 91.7% to 98.3% and cut the Brier score from 0.085 to 0.019. Its conformal sets covered the truth for every test clip. Every LibriSpeech audiobook clip came back out of distribution and low trust, against 1.7% of ASVspoof clips. That is real speech the stock model tends to flag as fake. Heads can be versioned on the model hub and served by the HTTP server (`"probabilistic": {...}`).
+
 ## Fusion
 
 `forensix.fusion` combines several detectors into one, using a logistic regression on their scores. Detectors from different families look for different traces, so one often catches what another misses. Fit the fusion on score CSVs from one split, test it on another, then load it as a single detector:
@@ -1011,6 +1083,7 @@ forensix/
 ├── monitoring/        # per-input novelty (media features + embeddings), drift tests, prediction store
 ├── modelhub.py        # versioned models on the Hugging Face Hub: stages, promotion, rollback
 ├── lifecycle.py       # weekly cycle: drift -> decide -> recalibrate / fine-tune -> gates -> promote
+├── probabilistic.py   # keras-proba heads for voice detectors (SNGP / Bayesian): calibrated, conformal, distance-aware
 ├── batch.py           # BatchRunner: batched, multi-worker GPU inference (image, audio, GenD; others via predict)
 ├── kernels.py         # fused uint8 -> normalized CHW kernel (Triton, bit-exact to torchvision)
 ├── types.py           # Prediction

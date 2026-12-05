@@ -496,6 +496,59 @@ hide:
   </div>
 </section>
 
+<!-- ==================== 9b. HONEST COMPARISON ==================== -->
+<section class="fx-section fx-reveal" id="fx-compare">
+  <div class="fx-head">
+    <div class="fx-kicker">Every detector decays</div>
+    <h2>The question isn't which detector is perfect. It's which one <span class="fx-serif">knows</span> when it isn't.</h2>
+    <p>On deepfakes that circulated in 2024, open-source detectors lost 45–50% of their benchmark AUC, and the best commercial detector reached about 82% accuracy, short of trained analysts (<a href="https://arxiv.org/abs/2503.02857" target="_blank" rel="noopener">Deepfake-Eval-2024</a>). ForensiX is built for that reality: it tells you how far each input is from its training data, and it retrains every week behind gates.</p>
+  </div>
+
+  <div class="fx-guarantees">
+    <div class="fx-guarantee">
+      <div class="fx-guarantee-num">01</div>
+      <h3>Probability-aware voices</h3>
+      <p>Train an SNGP or Bayesian head from <a href="https://github.com/anas-rz/keras-proba" target="_blank" rel="noopener">keras-proba</a> on any voice detector. You get a calibrated probability, a conformal prediction set, and a distance p-value that grows away from the training data. <a href="guides/probabilistic/">Guide</a></p>
+    </div>
+    <div class="fx-guarantee">
+      <div class="fx-guarantee-num">02</div>
+      <h3>Monitored on every call</h3>
+      <p>Statistical media features and the detector's own embedding are compared with the model's reference, so each result says whether the input is unlike the training data. No labels needed. <a href="guides/lifecycle/">Guide</a></p>
+    </div>
+    <div class="fx-guarantee">
+      <div class="fx-guarantee-num">03</div>
+      <h3>Adapts weekly, safely</h3>
+      <p>Drift tests, replay fine-tuning, golden-set gates, Hugging Face versions and one-call rollback. The first run needs no labels: it calibrates on replay data and publishes v1.</p>
+    </div>
+    <div class="fx-guarantee">
+      <div class="fx-guarantee-num">04</div>
+      <h3>Yours to inspect</h3>
+      <p>MIT code, commercially vetted weights, and benchmarks recomputed from raw files with confidence intervals. It runs on your hardware or in the browser, so no media leaves your control.</p>
+    </div>
+  </div>
+
+  <div class="fx-card fx-compare-card">
+    <div class="fx-compare-scroll">
+    <table class="fx-compare">
+      <caption>How ForensiX compares, based on vendors' public pages and press coverage (December 2026). Check current terms before buying.</caption>
+      <thead>
+        <tr><th scope="col"></th><th scope="col">ForensiX</th><th scope="col">Hosted APIs<br><small>e.g. Reality Defender, Hive</small></th><th scope="col">Enterprise platforms<br><small>e.g. Sensity, Intel FakeCatcher</small></th><th scope="col">Research code<br><small>incl. TrueMedia.org release</small></th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Where media goes</th><td>Nowhere: your servers, air-gapped, or the browser</td><td>Uploaded to the vendor</td><td>Sensity: cloud or on-premise</td><td>Your hardware</td></tr>
+        <tr><th scope="row">Price</th><td>$0 license (MIT) + your compute</td><td>Usage-based; free tiers are limited (Reality Defender: 50 image scans a month)</td><td>Quoted</td><td>Free</td></tr>
+        <tr><th scope="row">Modalities</th><td>Image, video, audio, AV sync, identity, documents, provenance</td><td>Image, video, audio (+ text at Reality Defender)</td><td>Sensity: video, image, audio. FakeCatcher: video</td><td>Usually one per repository</td></tr>
+        <tr><th scope="row">Retrain on your data</th><td>Built in, gated, versioned</td><td>Vendor's schedule</td><td>Not publicly documented</td><td>Do it yourself</td></tr>
+        <tr><th scope="row">Says when it's out of its depth</th><td>Per prediction: conformal set, distance p-values, <code>unsure</code> + reason</td><td>Not publicly documented</td><td>Sensity: reports beyond yes/no</td><td>Rarely</td></tr>
+        <tr><th scope="row">Weights you can use commercially</th><td>Every bundled weight vetted</td><td>Via contract</td><td>Via contract</td><td>Often non-commercial</td></tr>
+        <tr><th scope="row">Benchmarks</th><td>Recomputed from raw files, with CIs and negative results</td><td>Mostly vendor-reported</td><td>Vendor-reported</td><td>Academic datasets</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="fx-shield-note"><strong>Where they're ahead:</strong> a managed service with support and an SLA, and large proprietary collections of real-world fakes. That is likely why the best commercial detector beat fine-tuned open models on Deepfake-Eval-2024. If you need a contract more than control, buy one. Our free <a href="guides/buyers-checklist/">Buyer's Checklist</a> helps you test any vendor on your own media.</p>
+  </div>
+</section>
+
 <!-- ==================== 10. FINAL UNITY CTA ==================== -->
 <section class="fx-section fx-reveal">
   <div class="fx-unity">

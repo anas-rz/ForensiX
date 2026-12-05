@@ -70,7 +70,7 @@ def download(name: str, force: bool = False) -> Path | None:
 
 def load(name: str, device: str = "cpu", weights_path: str | Path | None = None,
          calibration: str | Path | None = None, hub: str | None = None, version: str = "production",
-         **options):
+         probabilistic: str | Path | bool | None = None, **options):
     """Build a detector with pretrained weights, downloading them if needed.
 
     Pass ``weights_path`` to use a local checkpoint (e.g. one you trained), and
@@ -78,13 +78,22 @@ def load(name: str, device: str = "cpu", weights_path: str | Path | None = None,
     ``hub`` loads a managed version instead: ``hub="hf://org/repo"`` (or a local
     registry folder) and ``version`` (``"production"``, ``"candidate"``, ``"v3"``)
     give the weights and calibration that ``forensix.modelhub`` stores.
+    ``probabilistic``: a probabilistic head saved by ``forensix.probabilistic`` (a path), or ``True``
+    for the hub version's head. Its ``fake_prob`` is calibrated and ``details["uncertainty"]`` holds
+    the conformal prediction set and how far the input is from the training data.
     Other keyword arguments are model options, e.g. ``clip_score="max-window"``
     for the window-based audio-visual detectors.
     """
     if hub is not None:
         from forensix.modelhub import ModelHub
 
-        return ModelHub(hub).load(name, version, device=device, **options)
+        return ModelHub(hub).load(name, version, device=device, probabilistic=bool(probabilistic), **options)
+    if probabilistic:
+        if probabilistic is True:
+            raise ValueError("probabilistic=True needs hub=...; otherwise pass the head's path")
+        from forensix.probabilistic import load as load_head
+
+        return load_head(probabilistic, detector=load(name, device, weights_path, **options))
     spec = get_spec(name)
     path = Path(weights_path) if weights_path else download(name)
     finetuned = None

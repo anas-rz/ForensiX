@@ -124,6 +124,12 @@ class ServerConfig:
     # on their own. A configured or model-hub reference always takes precedence. 0 disables
     monitor_bootstrap_n: int = 500
     monitor_bootstrap_dir: str | None = None
+    # probability-aware heads for voice detectors (forensix.probabilistic): {"aasist-l": "heads/aasist-l.zip"}. The head
+    # decides (calibrated fake_prob) and each result gains details["uncertainty"]: the conformal
+    # prediction set, distance p-values and a trust level. hub_probabilistic uses a model_hub version's
+    # head when it has one
+    probabilistic: dict[str, str] = field(default_factory=dict)
+    hub_probabilistic: bool = False
 
     @classmethod
     def load(cls, path: str | Path | None = None, **overrides) -> "ServerConfig":

@@ -334,6 +334,10 @@ class ModelManager:
         if path := self.config.weights.get(name):
             st = Path(path).stat()
             parts["checkpoint"] = [str(Path(path).resolve()), st.st_size, st.st_mtime_ns]
+        if path := self.config.probabilistic.get(name):
+            parts["probabilistic"] = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        elif self.config.hub_probabilistic:
+            parts["probabilistic"] = "hub"
         return fingerprint_of(parts)
 
     def family(self, name: str) -> str:
@@ -362,6 +366,13 @@ class ModelManager:
                                          **self.config.options.get(name, {}))
             except ImportError as e:  # an optional package (e.g. the provenance extra) isn't installed
                 raise LookupError(str(e)) from e
+            head = self.config.probabilistic.get(name) or (
+                hub_files.get("probabilistic") if self.config.hub_probabilistic else None)
+            if head:
+                from forensix.probabilistic import load as load_head
+
+                detector = load_head(head, detector=detector)   # refuses a head fitted on other weights
+                self._static.pop(name, None)   # the head's probability is calibrated already
         family = self.family(name)
         if hasattr(detector, "precision"):
             detector.precision = self.config.precision

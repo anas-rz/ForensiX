@@ -38,6 +38,9 @@ server = ["fastapi>=0.110", "uvicorn[standard]>=0.29", "python-multipart>=0.0.9"
           "onnx>=1.16"]   # exports the browser studio's voice model on first request
 # parameter-efficient fine-tuning (python -m forensix.finetuning --mode lora); not needed to serve the result
 finetune = ["peft>=0.13"]
+# probability-aware heads (forensix.probabilistic): SNGP / Bayesian layers, temperature scaling and
+# conformal sets from keras-proba (MIT), on Keras 3's PyTorch backend
+probabilistic = ["keras-proba>=0.1", "keras>=3.0"]
 # optional Redis/Valkey cross-replica result cache (FORENSIX_SERVER_REDIS_URL)
 redis = ["redis>=5.0"]
 # optional OpenTelemetry tracing and cloud object-storage URL ingestion (s3://, gs://)

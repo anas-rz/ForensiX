@@ -210,6 +210,11 @@ Each run:
 Exit status: 0 for nothing to do or promoted, 3 for pushed but not promoted, 4 for needs labels, 5
 for fine-tuning needed but not allowed in this run (`--no-finetune`).
 
+With `--probabilistic sngp` (or `bayesian`), each new version of a voice detector also gets a
+[probability-aware head](probabilistic.md) fitted on its own weights and stored with it. For image and
+video detectors the report says the head was refused, and the version is pushed without one. Servers then
+load it with `"hub_probabilistic": true`.
+
 ### Starting from nothing
 
 The first run needs no labels. If the hub has no version of the model yet and there are fewer than 20
